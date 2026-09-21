@@ -1,0 +1,44 @@
+{
+  "seed": 7,
+  "results": [
+    {
+      "algorithm": "q",
+      "episodes": 32,
+      "wins": 0,
+      "losses": 16,
+      "draws": 0,
+      "model": null
+    },
+    {
+      "algorithm": "dqn",
+      "episodes": 32,
+      "wins": 2,
+      "losses": 14,
+      "draws": 0,
+      "model": "bots\\rl\\model.json"
+    },
+    {
+      "algorithm": "ppo",
+      "episodes": 32,
+      "wins": 0,
+      "losses": 16,
+      "draws": 0,
+      "model": null
+    }
+  ],
+  "selected": {
+    "algorithm": "dqn",
+    "episodes": 32,
+    "wins": 2,
+    "losses": 14,
+    "draws": 0,
+    "model": "bots\\rl\\model.json"
+  },
+  "deployment": {
+    "bot": "bots/rl_cpp",
+    "wins": 2,
+    "losses": 14,
+    "draws": 0,
+    "wins_on": ["trophy:A", "trophy:B"]
+  }
+}

@@ -15,3 +15,5 @@ c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/champion/main.cpp -o /tmp/strategy-
 - `tools/bench.py`: two-bot, both-colour map sweep.
 - `tools/league.py`: round-robin portfolio sweep.
 - `docs`: verified rules, deductions, and experiment ledger.
+- `rl/train.py`: real-engine Q-table, DQN and PPO training against `bots/champion`.
+- `bots/rl_cpp`: deterministic C++ export of the selected learned policy.
