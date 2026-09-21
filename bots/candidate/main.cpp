@@ -198,6 +198,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
     int best_countdown = std::numeric_limits<int>::max();
     int best_distance = std::numeric_limits<int>::max();
     int oldest_visit = std::numeric_limits<int>::max();
+    int explore_distance = 0;
     std::optional<unswbc::Direction> explore_move;
 
     while (!queue.empty()) {
@@ -213,8 +214,9 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
         if (tile->has_pearl()) return current.first;
         if (last_visit) {
             int const visited = (*last_visit)[current.position.y * 64 + current.position.x];
-            if (visited < oldest_visit) {
+            if (std::pair(visited, -current.distance) < std::pair(oldest_visit, -explore_distance)) {
                 oldest_visit = visited;
+                explore_distance = current.distance;
                 explore_move = current.first;
             }
         }
