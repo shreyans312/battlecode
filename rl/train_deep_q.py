@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from array import array
 import json
 import random
 import sys
@@ -17,6 +18,8 @@ from unswbc.run import _resolve
 ACTIONS = ("F", "L", "R", "B", "S2", "S3", "SH", "FF", "FL", "FR", "LF", "RF", "LL", "RR",
            "FFF", "FFL", "FFR", "FLF", "FRF", "LFF", "RFF")
 PATHS = ACTIONS[7:]
+TABLES = 9
+BUCKETS = 8192
 
 
 def relative(facing, offset):
@@ -130,12 +133,15 @@ def state_keys(obs):
 
 class DeepQ:
     def __init__(self, seed):
-        self.tables = [defaultdict(lambda: [0.0] * len(ACTIONS)) for _ in range(9)]
+        self.table = array("f", [0.0]) * (TABLES * BUCKETS * len(ACTIONS))
         self.rng = random.Random(seed)
         self.episode = 0
 
+    def index(self, table, key, action):
+        return ((table * BUCKETS + key % BUCKETS) * len(ACTIONS)) + action
+
     def values(self, obs):
-        return [sum(table[key][action] for table, key in zip(self.tables, state_keys(obs)))
+        return [sum(self.table[self.index(table, key, action)] for table, key in enumerate(state_keys(obs)))
                 for action in range(len(ACTIONS))]
 
     def select(self, obs, training):
@@ -147,8 +153,9 @@ class DeepQ:
 
     def pretrain(self, demonstrations):
         for obs, action in demonstrations:
-            for table, key in zip(self.tables, state_keys(obs)):
-                table[key][action] += 1 / len(self.tables)
+            for table, key in enumerate(state_keys(obs)):
+                index = self.index(table, key, action)
+                self.table[index] += 1 / TABLES
 
     def learn(self, trajectories):
         for trajectory in trajectories.values():
@@ -159,14 +166,14 @@ class DeepQ:
                     values = self.values(transition["next"])
                     future = max(value for value, legal in zip(values, transition["next_mask"]) if legal)
                 error = transition["reward"] + 0.985 * future - current
-                for table, key in zip(self.tables, state_keys(transition["obs"])):
-                    table[key][transition["action"]] += 0.3 * error / len(self.tables)
+                for table, key in enumerate(state_keys(transition["obs"])):
+                    index = self.index(table, key, transition["action"])
+                    self.table[index] += 0.3 * error / TABLES
         self.episode += 1
 
     def save(self, path):
-        data = [{str(key): [round(value, 6) for value in values] for key, values in table.items()}
-                for table in self.tables]
-        path.write_text(json.dumps({"actions": ACTIONS, "tables": data}, separators=(",", ":")))
+        with path.open("wb") as handle:
+            self.table.tofile(handle)
 
 
 def decoded_action(obs, reply):
@@ -260,7 +267,9 @@ class Arena:
 def self_test():
     tiles = [(col, row, int((row, col) == (2, 3)), -1) for row in range(7) for col in range(7)]
     obs = Observation(1, "N", 8, 1, "A", tiles, {}, [["."] * 7 for _ in range(8)], [["."] * 8 for _ in range(7)])
-    assert len(ACTIONS) == 21 and len(state_keys(obs)) == 9 and all(action_mask(obs))
+    learner = DeepQ(1)
+    assert len(ACTIONS) == 21 and len(state_keys(obs)) == TABLES and all(action_mask(obs))
+    assert len(learner.table) == TABLES * BUCKETS * len(ACTIONS)
     assert command(obs, 15) == "MOVE NNW" and command(obs, 5) == "SPLIT 2"
 
 
@@ -297,10 +306,10 @@ def main():
                 evaluation[outcome] += 1
                 evaluation["games"].append({"map": map_path.stem, "team": team, "winner": result.winner})
                 print(f"eval {map_path.stem} {team} winner={result.winner}", flush=True)
-        output = ROOT / "rl/deep_q_model.json"
+        output = ROOT / "rl/deep_q_model.bin"
         learner.save(output)
         results = {"seed": args.seed, "episodes": args.episodes, "actions": len(ACTIONS),
-                   "state_tables": len(learner.tables), "demonstrations": len(demos),
+                   "state_tables": TABLES, "buckets_per_table": BUCKETS, "demonstrations": len(demos),
                    "training": training, "evaluation": evaluation, "model_bytes": output.stat().st_size}
         (ROOT / "rl/deep_q_results.json").write_text(json.dumps(results, indent=2))
         print(json.dumps(results, indent=2))
