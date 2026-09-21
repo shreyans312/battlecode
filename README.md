@@ -15,3 +15,9 @@ Run the full bundled-map self-play check from the repository's parent directory:
 ```powershell
 .\battlecode\test.ps1
 ```
+
+Compare the working bot against the submitted v1 in both colours:
+
+```powershell
+.\battlecode\evaluate.ps1
+```
