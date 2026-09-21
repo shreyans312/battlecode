@@ -116,7 +116,7 @@ unswbc::Direction choose_move(
     auto const facing = ct.get_dir();
     std::array const directions{facing, facing.get_left(), facing.get_right()};
     auto best = facing;
-    std::array best_score{std::numeric_limits<int>::min(), -1, -1,
+    std::array best_score{-1, std::numeric_limits<int>::min(), -1, -1,
                           -1, std::numeric_limits<int>::min(),
                           std::numeric_limits<int>::min()};
     bool found = false;
@@ -130,6 +130,7 @@ unswbc::Direction choose_move(
         auto const* next_tile = ct.get_tile(next);
         auto const visited = visits.find(next);
         std::array const score{
+            tile->get_edge(direction).is_portal() ? 0 : 1,
             -head_risk(ct, next, game),
             next_tile->has_pearl() ? 1 : 0,
             free_space(ct, next),
