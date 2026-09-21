@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <queue>
@@ -15,6 +16,7 @@ namespace bot {
 using unswbc::Controller;
 using unswbc::Direction;
 using unswbc::DragonPart;
+using unswbc::Game;
 using unswbc::Position;
 using unswbc::PositionHash;
 using unswbc::Tile;
@@ -42,24 +44,68 @@ constexpr bool can_split(int length, int child_size, int units, int unit_limit)
     return child_size >= 2 && length - child_size >= 2 && units < unit_limit;
 }
 
-// Roughly one dragon in three camps countdown cells; the rest hunt for
-// elimination trades. Deterministic from ID alone since split children start
-// with no parent memory.
-constexpr int FARMER_MODULUS = 3;
-
-enum class Role { HUNTER, FARMER };
-
-constexpr Role role_for(int dragon_id)
-{
-    return dragon_id % FARMER_MODULUS == 0 ? Role::FARMER : Role::HUNTER;
-}
-
 std::array<Direction, 4> directions(Direction facing)
 {
     return {facing, facing.get_left(), facing.get_right(), facing.get_opposite()};
 }
 
-// ---- portal memory --------------------------------------------------------
+int chebyshev(Position a, Position b)
+{
+    return std::max(std::abs(a.x - b.x), std::abs(a.y - b.y));
+}
+
+// ---- mode + role ------------------------------------------------------
+//
+// LENGTH mode protects one scorer per team half (id 0/1) on maps big and
+// sparse enough that the scorer can stay out of the fight; everyone else is
+// an expendable worker. ELIMINATION mode drops the protected scorer
+// entirely and lets every dragon split for headcount, because small or
+// portal-dense maps force constant contact where one big committed snake is
+// just an easy target (verified locally: split-all beats a single scorer on
+// small maps, but loses on large open ones -- see docs/research.md).
+
+enum class Mode { LENGTH, ELIMINATION };
+enum class Role { SCORER, WORKER, FARMER, HUNTER };
+
+constexpr int FARMER_MODULUS = 3;
+constexpr int PORTAL_DENSE_THRESHOLD = 3;
+constexpr int LENGTH_MODE_UNIT_CAP = 4;
+
+// Portals are hidden until seen, so "dense" is our own running lower bound
+// from everything this dragon has personally observed, not a true count.
+std::unordered_set<int> g_seen_portal_ids;
+
+void observe_portals(Controller const& ct)
+{
+    for (auto const& tile : ct.get_tiles())
+        for (auto direction : Direction::get_direction_list())
+            if (tile.get_edge(direction).is_portal()) g_seen_portal_ids.insert(tile.get_edge(direction).get_portal_id());
+}
+
+bool portal_dense()
+{
+    return static_cast<int>(g_seen_portal_ids.size()) >= PORTAL_DENSE_THRESHOLD;
+}
+
+Mode mode_for(Game const& game)
+{
+    auto const [width, height] = game.get_map_size();
+    bool const large_and_sparse = width * height >= 32 * 32 && !portal_dense();
+    return large_and_sparse ? Mode::LENGTH : Mode::ELIMINATION;
+}
+
+Role role_for(int dragon_id, Mode mode)
+{
+    if (mode == Mode::LENGTH) return dragon_id < 2 ? Role::SCORER : Role::WORKER;
+    return dragon_id % FARMER_MODULUS == 0 ? Role::FARMER : Role::HUNTER;
+}
+
+bool is_expendable(Role role)
+{
+    return role != Role::SCORER;
+}
+
+// ---- portal landing memory --------------------------------------------
 //
 // Portal exits are hidden and the two paired edges can be anywhere on the
 // map, so there is no safe geometric formula for "the tile past a portal"
@@ -98,7 +144,7 @@ void note_if_crossing_portal(Controller const& ct, Position from, Direction dir)
     if (tile && tile->get_edge(dir).is_portal()) g_pending_portal_crossing = PortalCrossing{from, dir};
 }
 
-// ---- local BFS pathfinding with pocket avoidance and portal reuse --------
+// ---- local BFS pathfinding with pocket avoidance and portal reuse -----
 
 struct Branch {
     Direction first{Direction::NORTH};
@@ -112,14 +158,14 @@ struct Branch {
 
 struct Fallback {
     Direction direction{Direction::NORTH};
-    bool verified = false; // a currently-visible, currently-unoccupied tile
+    bool verified = false;
 };
 
 struct SurveyResult {
     std::vector<Branch> branches;
-    std::optional<Fallback> unverified_portal; // known landing, but not currently visible
-    std::optional<Direction> blind_edge;       // an unexplored portal with no landing memory at all
-    std::optional<Direction> body_blocked_edge; // open, non-portal edge, but a body already occupies it
+    std::optional<Fallback> unverified_portal;
+    std::optional<Direction> blind_edge;
+    std::optional<Direction> body_blocked_edge;
 };
 
 bool cardinal_open(Tile const& tile, Direction direction)
@@ -127,10 +173,6 @@ bool cardinal_open(Tile const& tile, Direction direction)
     return tile.get_edge(direction).is_passable() && !tile.get_edge(direction).is_portal();
 }
 
-// Explores every currently-visible tile reachable from the head without
-// crossing kelp, without stepping on any dragon body, and without crossing an
-// unverified portal. Known-safe portals (landing currently visible and
-// unoccupied) are folded into the same search as a teleporting edge.
 SurveyResult survey(Controller const& ct)
 {
     struct Node {
@@ -222,7 +264,8 @@ SurveyResult survey(Controller const& ct)
     return result;
 }
 
-Branch const* pick_best(std::vector<Branch> const& branches, Role role, bool require_unit_advantage, int area_threshold)
+Branch const* pick_best(std::vector<Branch> const& branches, bool seek_enemies, int area_threshold,
+                         std::optional<Direction> alert_direction = std::nullopt)
 {
     Branch const* best = nullptr;
     auto const consider = [&](auto&& better_than_current) {
@@ -237,7 +280,7 @@ Branch const* pick_best(std::vector<Branch> const& branches, Role role, bool req
     });
     if (best && best->has_pearl) return best;
 
-    if (role == Role::HUNTER && require_unit_advantage) {
+    if (seek_enemies) {
         consider([](Branch const& a, Branch const& b) {
             bool const a_has = a.enemy_head_distance != std::numeric_limits<int>::max();
             bool const b_has = b.enemy_head_distance != std::numeric_limits<int>::max();
@@ -246,18 +289,22 @@ Branch const* pick_best(std::vector<Branch> const& branches, Role role, bool req
         if (best && best->enemy_head_distance != std::numeric_limits<int>::max()) return best;
     }
 
+    // Nothing directly visible is worth pursuing: lean toward a relayed
+    // sonar alert's rough direction if that branch actually exists and has
+    // real room, purely as a weak tiebreak, never overriding real info.
+    if (alert_direction) {
+        for (auto const& branch : branches) {
+            if (branch.area >= area_threshold && branch.first == *alert_direction) return &branch;
+        }
+    }
+
     consider([](Branch const& a, Branch const& b) {
         return std::pair(a.best_countdown, a.countdown_distance) < std::pair(b.best_countdown, b.countdown_distance);
     });
     return best;
 }
 
-// ---- short lookahead path search, used only for rare tactical sprints ----
-//
-// Depth-limited BFS that records the full step sequence, used to line up a
-// multi-step sprint onto either an enemy head (elimination trade) or an open
-// tile (pocket escape). Intermediate tiles must be empty; only the final tile
-// may hold the attack target.
+// ---- short lookahead path search, used only for rare tactical sprints -
 
 std::optional<std::vector<Direction>> bfs_path(Controller const& ct, Position target, int max_depth)
 {
@@ -298,6 +345,73 @@ std::optional<std::vector<Direction>> bfs_path(Controller const& ct, Position ta
     return std::nullopt;
 }
 
+// A depth-limited exploration (<=3 steps, no revisits within one path) that
+// looks for a sprint whose pearls fully offset its length cost (net >= 0)
+// AND is contested -- a visible enemy is at least as close to one of those
+// pearls as we are, so waiting and walking there normally risks losing it.
+// This is the only sprint the scorer role is allowed to take besides a
+// trapped-escape, since an uncontested sweep is strictly worse than just
+// walking to the same pearls turn by turn (walking has no sprint tax).
+void explore_sweep(Controller const& ct, Position position, std::vector<Direction>& path, int pearls,
+                    std::vector<Position>& pearl_positions, std::vector<Position>& visited, int max_depth,
+                    std::optional<std::vector<Direction>>& best, int& best_net)
+{
+    int const steps = static_cast<int>(path.size());
+    if (steps >= 2) {
+        int const net = pearls - (steps - 1);
+        if (net >= 0 && net > best_net) {
+            bool contested = false;
+            for (auto const& pearl_pos : pearl_positions) {
+                int const our_distance = chebyshev(ct.get_position(), pearl_pos);
+                for (auto const& tile : ct.get_tiles()) {
+                    auto const* dragon = tile.get_dragon();
+                    if (!dragon || dragon->get_team() == ct.get_team()) continue;
+                    if (chebyshev(tile.get_position(), pearl_pos) <= our_distance) {
+                        contested = true;
+                        break;
+                    }
+                }
+                if (contested) break;
+            }
+            if (contested) {
+                best = path;
+                best_net = net;
+            }
+        }
+    }
+    if (steps >= max_depth) return;
+    auto const* tile = ct.get_tile(position);
+    if (!tile) return;
+
+    for (auto direction : Direction::get_direction_list()) {
+        if (!cardinal_open(*tile, direction)) continue;
+        auto const next = position.add_dir(direction);
+        if (std::find(visited.begin(), visited.end(), next) != visited.end()) continue;
+        auto const* next_tile = ct.get_tile(next);
+        if (!next_tile || next_tile->get_dragon()) continue;
+
+        bool const ate_pearl = next_tile->has_pearl();
+        path.push_back(direction);
+        visited.push_back(next);
+        if (ate_pearl) pearl_positions.push_back(next);
+        explore_sweep(ct, next, path, pearls + (ate_pearl ? 1 : 0), pearl_positions, visited, max_depth, best, best_net);
+        if (ate_pearl) pearl_positions.pop_back();
+        visited.pop_back();
+        path.pop_back();
+    }
+}
+
+std::optional<std::vector<Direction>> scorer_sweep_sprint(Controller const& ct, int max_depth)
+{
+    std::vector<Direction> path;
+    std::vector<Position> pearl_positions;
+    std::vector<Position> visited{ct.get_position()};
+    std::optional<std::vector<Direction>> best;
+    int best_net = -1;
+    explore_sweep(ct, ct.get_position(), path, 0, pearl_positions, visited, max_depth, best, best_net);
+    return best;
+}
+
 struct AdjacentDragon {
     Direction direction;
     DragonPart part;
@@ -335,6 +449,95 @@ std::optional<Position> nearest_visible_enemy_head(Controller const& ct)
     return best;
 }
 
+// A trade is guaranteed when the enemy head's ID is below ours: turn order
+// is globally ascending by ID, so a lower-ID dragon has already taken its
+// final position for this round by the time we act. A higher-ID head might
+// still dodge, so that trade is opportunistic. The scorer never takes either
+// kind -- head-to-head always kills both dragons regardless of length, and
+// the scorer has nothing to gain and everything to lose from that trade.
+bool worth_guaranteed_trade(Controller const& ct, Role role, DragonPart const& enemy)
+{
+    return role != Role::SCORER && enemy.get_id() < ct.get_id() && ct.get_unit_count() > 1;
+}
+
+bool worth_opportunistic_trade(Controller const& ct, Role role, DragonPart const& enemy)
+{
+    return (role == Role::HUNTER || role == Role::WORKER) && enemy.get_id() > ct.get_id() && ct.get_unit_count() > 2;
+}
+
+// ---- sonar: "I see a long enemy dragon" advisory relay ----------------
+//
+// Sonar has no sender/team identity and can hit either team, so the payload
+// alone must be self-describing and harmless if forged: a rough compass
+// direction and clamped distance, nothing that commits a receiver to
+// anything -- it only ever biases a fallback choice, never overrides a
+// currently-visible opportunity.
+
+constexpr std::uint32_t ALERT_FLAG = 1u << 31;
+constexpr int ALERT_LENGTH_THRESHOLD = 6;
+
+std::uint32_t encode_alert(Direction direction, int distance)
+{
+    std::uint32_t dir_bits = 0;
+    switch (direction.value) {
+    case Direction::NORTH: dir_bits = 0; break;
+    case Direction::EAST: dir_bits = 1; break;
+    case Direction::SOUTH: dir_bits = 2; break;
+    default: dir_bits = 3; break;
+    }
+    std::uint32_t const dist_bits = static_cast<std::uint32_t>(std::clamp(distance, 0, 255));
+    return ALERT_FLAG | (dir_bits << 8U) | dist_bits;
+}
+
+struct DecodedAlert {
+    Direction direction;
+    int distance;
+};
+
+std::optional<DecodedAlert> decode_alert(std::uint32_t message)
+{
+    if ((message & ALERT_FLAG) == 0) return std::nullopt;
+    std::uint32_t const dir_bits = (message >> 8U) & 0x3U;
+    int const distance = static_cast<int>(message & 0xFFU);
+    Direction const direction = dir_bits == 0 ? Direction::NORTH
+                               : dir_bits == 1 ? Direction::EAST
+                               : dir_bits == 2 ? Direction::SOUTH
+                                               : Direction::WEST;
+    return DecodedAlert{direction, distance};
+}
+
+int visible_enemy_length_lower_bound(Controller const& ct, int enemy_id)
+{
+    int count = 0;
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (dragon && dragon->get_id() == enemy_id) count++;
+    }
+    return count;
+}
+
+Direction dominant_direction(Position from, Position to)
+{
+    int const dx = to.x - from.x;
+    int const dy = to.y - from.y;
+    return std::abs(dx) >= std::abs(dy) ? (dx >= 0 ? Direction::EAST : Direction::WEST)
+                                        : (dy >= 0 ? Direction::SOUTH : Direction::NORTH);
+}
+
+// Looks for an enemy long enough to be worth calling in on. Returns the
+// freshly-encoded alert, or nullopt if nothing worth reporting is visible.
+std::optional<std::uint32_t> spot_long_enemy(Controller const& ct)
+{
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (!dragon || !dragon->is_head() || dragon->get_team() == ct.get_team()) continue;
+        if (visible_enemy_length_lower_bound(ct, dragon->get_id()) < ALERT_LENGTH_THRESHOLD) continue;
+        auto const direction = dominant_direction(ct.get_position(), tile.get_position());
+        return encode_alert(direction, chebyshev(ct.get_position(), tile.get_position()));
+    }
+    return std::nullopt;
+}
+
 struct Action {
     enum class Kind { MOVE, SPRINT, SPLIT } kind;
     Direction direction{Direction::NORTH};
@@ -342,63 +545,70 @@ struct Action {
     int split_size = 0;
 };
 
-// A trade is guaranteed when the enemy head's ID is below ours: turn order is
-// globally ascending by ID, so a lower-ID dragon has already taken its final
-// position for this round by the time we act. A higher-ID head might still
-// dodge, so that trade is opportunistic and reserved for hunters with a
-// bigger unit cushion.
-bool worth_guaranteed_trade(Controller const& ct, DragonPart const& enemy)
+Action choose_action(Controller const& ct, Game const& game, Role role, int split_length_threshold, int team_unit_count,
+                      std::optional<Direction> incoming_alert_direction = std::nullopt)
 {
-    return enemy.get_id() < ct.get_id() && ct.get_unit_count() > 1;
-}
-
-bool worth_opportunistic_trade(Controller const& ct, Role role, DragonPart const& enemy)
-{
-    return role == Role::HUNTER && enemy.get_id() > ct.get_id() && ct.get_unit_count() > 2;
-}
-
-Action choose_action(Controller const& ct, int split_length_threshold)
-{
-    auto const role = role_for(ct.get_id());
     auto const length = ct.get_length();
+    bool const seek_enemies = role == Role::HUNTER || role == Role::WORKER;
 
-    // Elimination is the primary win condition we are optimizing for: an
-    // immediately adjacent trade is free intel, needs no path search, and
-    // always kills both dragons regardless of length.
+    // Elimination trades: free intel, no path search, always mutual-kill.
+    // The scorer skips this block entirely -- see worth_guaranteed_trade.
     for (auto const& adjacent : adjacent_enemy_heads(ct)) {
-        if (worth_guaranteed_trade(ct, adjacent.part) || worth_opportunistic_trade(ct, role, adjacent.part))
+        if (worth_guaranteed_trade(ct, role, adjacent.part) || worth_opportunistic_trade(ct, role, adjacent.part))
             return {Action::Kind::MOVE, adjacent.direction, {}, 0};
     }
 
-    // Tactical sprint onto a slightly further head. This only fires when the
-    // exact geometry lines up (a clear 2-3 step path to a real target), which
-    // is what keeps sprinting rare instead of routine.
-    if (auto const target = nearest_visible_enemy_head(ct)) {
-        auto const* target_tile = ct.get_tile(*target);
-        auto const* enemy = target_tile ? target_tile->get_dragon() : nullptr;
-        if (enemy && (worth_guaranteed_trade(ct, *enemy) || worth_opportunistic_trade(ct, role, *enemy))) {
-            if (auto path = bfs_path(ct, *target, 3); path && path->size() >= 2 && can_sprint(length, static_cast<int>(path->size())))
-                return {Action::Kind::SPRINT, Direction::NORTH, *path, 0};
+    // Tactical sprint onto a slightly further head (hunters/workers/farmers
+    // only -- the scorer's sprint budget is reserved for the pearl-sweep and
+    // escape cases below).
+    if (role != Role::SCORER) {
+        if (auto const target = nearest_visible_enemy_head(ct)) {
+            auto const* target_tile = ct.get_tile(*target);
+            auto const* enemy = target_tile ? target_tile->get_dragon() : nullptr;
+            if (enemy && (worth_guaranteed_trade(ct, role, *enemy) || worth_opportunistic_trade(ct, role, *enemy))) {
+                if (auto path = bfs_path(ct, *target, 3); path && path->size() >= 2 && can_sprint(length, static_cast<int>(path->size())))
+                    return {Action::Kind::SPRINT, Direction::NORTH, *path, 0};
+            }
         }
     }
 
+    // The scorer's one offensive-looking exception: a contested pearl sweep
+    // that is net length-safe. See scorer_sweep_sprint for why an
+    // uncontested sweep is deliberately excluded (it is strictly worse than
+    // walking there turn by turn).
+    if (role == Role::SCORER) {
+        if (auto path = scorer_sweep_sprint(ct, 3); path && can_sprint(length, static_cast<int>(path->size())))
+            return {Action::Kind::SPRINT, Direction::NORTH, *path, 0};
+    }
+
+    auto const alert_hint = role == Role::SCORER ? std::nullopt : incoming_alert_direction;
     auto const survey_result = survey(ct);
     int const area_threshold = std::min(length, 8);
-    auto const* best = pick_best(survey_result.branches, role, ct.get_unit_count() > 1, area_threshold);
-    if (!best) best = pick_best(survey_result.branches, role, ct.get_unit_count() > 1, 0);
+    auto const* best = pick_best(survey_result.branches, seek_enemies, area_threshold, alert_hint);
+    if (!best) best = pick_best(survey_result.branches, seek_enemies, 0, alert_hint);
 
     if (best) {
-        // Growing the number of living snakes matters as much as any single
-        // move: only take it when the step we'd otherwise make is safe, so a
-        // split never substitutes for an escape.
-        if (length >= split_length_threshold && ct.can_split(std::clamp(length / 3, 2, length - 2)))
-            return {Action::Kind::SPLIT, Direction::NORTH, {}, std::clamp(length / 3, 2, length - 2)};
+        bool split_now = false;
+        int split_size = 0;
+        if (role == Role::FARMER || role == Role::HUNTER) {
+            split_size = 2;
+            split_now = length >= 4 && ct.can_split(split_size);
+        } else if (role == Role::WORKER) {
+            split_size = 2;
+            split_now = length >= 4 && team_unit_count < LENGTH_MODE_UNIT_CAP && ct.can_split(split_size);
+        } else if (role == Role::SCORER && length >= split_length_threshold && ct.can_split(std::clamp(length / 3, 2, length - 2))) {
+            // Unreachable in normal play (the scorer never splits by policy);
+            // kept only so an emergency call site could still use it safely.
+            split_size = std::clamp(length / 3, 2, length - 2);
+            split_now = false;
+        }
+        if (split_now) return {Action::Kind::SPLIT, Direction::NORTH, {}, split_size};
         return {Action::Kind::MOVE, best->first, {}, 0};
     }
 
     // Trapped: no safe first step exists at all. Try a pocket-escape sprint
-    // before resorting to a blind step, spending the rare sprint budget on
-    // survival instead of speed.
+    // before resorting to a blind step -- this applies to every role,
+    // including the scorer, since dying costs everything anyway.
     {
         std::vector<Position> candidates;
         for (auto const& tile : ct.get_tiles())
@@ -411,19 +621,16 @@ Action choose_action(Controller const& ct, int split_length_threshold)
                 for (auto direction : Direction::get_direction_list()) open += cardinal_open(*tile, direction) ? 1 : 0;
             return open;
         };
-        auto const chebyshev = [&](Position position) {
-            return std::max(std::abs(position.x - ct.get_position().x), std::abs(position.y - ct.get_position().y));
-        };
+        auto const dist_to_us = [&](Position position) { return chebyshev(ct.get_position(), position); };
         std::sort(candidates.begin(), candidates.end(), [&](Position a, Position b) {
-            return std::pair(degree(a), chebyshev(a)) > std::pair(degree(b), chebyshev(b));
+            return std::pair(degree(a), dist_to_us(a)) > std::pair(degree(b), dist_to_us(b));
         });
 
         int const max_depth = std::max(1, length - 1);
         for (auto const& candidate : candidates) {
             auto path = bfs_path(ct, candidate, max_depth);
-            if (path && !path->empty() && can_sprint(length, static_cast<int>(path->size()))) {
+            if (path && !path->empty() && can_sprint(length, static_cast<int>(path->size())))
                 return {Action::Kind::SPRINT, Direction::NORTH, *path, 0};
-            }
         }
     }
     if (survey_result.unverified_portal) return {Action::Kind::MOVE, survey_result.unverified_portal->direction, {}, 0};
@@ -444,10 +651,17 @@ int main()
     static_assert(bot::can_split(6, 2, 1, 64));
     static_assert(!bot::can_split(3, 2, 1, 64));
     static_assert(!bot::can_split(6, 2, 64, 64));
-    static_assert(bot::role_for(3) == bot::Role::FARMER);
-    static_assert(bot::role_for(4) == bot::Role::HUNTER);
+    assert(bot::role_for(3, bot::Mode::ELIMINATION) == bot::Role::FARMER);
+    assert(bot::role_for(4, bot::Mode::ELIMINATION) == bot::Role::HUNTER);
+    assert(bot::role_for(0, bot::Mode::LENGTH) == bot::Role::SCORER);
+    assert(bot::role_for(2, bot::Mode::LENGTH) == bot::Role::WORKER);
 
-    unswbc::Game game(10, 10, 64);
+    auto const alert = bot::encode_alert(unswbc::Direction::EAST, 5);
+    auto const decoded = bot::decode_alert(alert);
+    assert(decoded && decoded->direction == unswbc::Direction::EAST && decoded->distance == 5);
+    assert(!bot::decode_alert(0));
+
+    unswbc::Game game(40, 40, 64);
     unswbc::game = &game;
     unswbc::Tile here({5, 5});
     unswbc::Tile north({5, 4});
@@ -457,6 +671,7 @@ int main()
     assert(bot::cardinal_open(*controller.get_tile({5, 5}), unswbc::Direction::NORTH));
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
     assert(!bot::cardinal_open(*controller.get_tile({5, 5}), unswbc::Direction::NORTH));
+    assert(bot::mode_for(game) == bot::Mode::LENGTH);
 }
 #else
 int main()
@@ -464,18 +679,36 @@ int main()
     auto [ct, game] = unswbc::init();
     bool first_turn = true;
     bool emergency_split_available = false;
-    // Grows after every split so a dragon does not split every single turn
-    // once it regrows past the threshold.
+    // Grows after every elimination-mode split so a dragon does not split
+    // every single turn once it regrows past the threshold.
     int split_length_threshold = 9;
 
     while (unswbc::update(ct, game)) {
         bot::learn_portal_landing(ct.get_position());
+        bot::observe_portals(ct);
         if (first_turn) {
             emergency_split_available = game.get_round_num() == 1;
             first_turn = false;
         }
 
-        auto const action = bot::choose_action(ct, split_length_threshold);
+        auto const mode = bot::mode_for(game);
+        auto const role = bot::role_for(ct.get_id(), mode);
+
+        if (role == bot::Role::SCORER && game.get_round_num() % 40 == 0)
+            ct.output_log("DIAG", "round", game.get_round_num(), "id", ct.get_id(), "len", ct.get_length(),
+                           "units", ct.get_unit_count(), "mode", static_cast<int>(mode));
+
+        std::optional<std::uint32_t> outgoing_alert = bot::spot_long_enemy(ct);
+        std::optional<bot::Direction> incoming_alert_direction;
+        for (auto message : ct.get_sonar_messages()) {
+            if (auto decoded = bot::decode_alert(message)) {
+                incoming_alert_direction = decoded->direction;
+                if (!outgoing_alert && role != bot::Role::SCORER) outgoing_alert = message;
+                break;
+            }
+        }
+
+        auto const action = bot::choose_action(ct, game, role, split_length_threshold, ct.get_unit_count(), incoming_alert_direction);
         switch (action.kind) {
         case bot::Action::Kind::MOVE: {
             bool const trapped = !ct.get_tile(ct.get_position())
@@ -506,6 +739,7 @@ int main()
 #endif
             break;
         }
+        if (outgoing_alert) ct.send_sonar(*outgoing_alert);
         unswbc::end_turn();
     }
 }
