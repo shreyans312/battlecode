@@ -1,48 +1,145 @@
 #include "helper.hpp"
 
 #include <algorithm>
-#include <random>
+#include <array>
+#include <limits>
+#include <vector>
+
+namespace {
+
+int wrapped_distance(int a, int b, int size)
+{
+    int const direct = std::abs(a - b);
+    return std::min(direct, size - direct);
+}
+
+int distance(unswbc::Position const a, unswbc::Position const b, unswbc::Game const& game)
+{
+    return wrapped_distance(a.x, b.x, game.width) + wrapped_distance(a.y, b.y, game.height);
+}
+
+bool safe_step(unswbc::Controller const& ct, unswbc::Direction const direction)
+{
+    if (direction == ct.get_dir().get_opposite())
+        return false;
+
+    auto const here = ct.get_position();
+    auto const* tile = ct.get_tile(here);
+    auto const* ahead = ct.get_tile(here.add_dir(direction));
+    return tile && tile->get_edge(direction).is_passable() && ahead && !ahead->get_dragon();
+}
+
+bool has_safe_step(unswbc::Controller const& ct)
+{
+    auto const directions = unswbc::Direction::get_direction_list();
+    return std::any_of(directions.begin(), directions.end(),
+                       [&ct](auto const direction) { return safe_step(ct, direction); });
+}
+
+int free_space(unswbc::Controller const& ct, unswbc::Position const start)
+{
+    std::vector<unswbc::Position> open{start};
+    std::vector<unswbc::Position> seen{start};
+
+    for (std::size_t i = 0; i < open.size(); ++i) {
+        auto const* tile = ct.get_tile(open[i]);
+        if (!tile)
+            continue;
+
+        for (auto const direction : unswbc::Direction::get_direction_list()) {
+            auto const next = open[i].add_dir(direction);
+            auto const* next_tile = ct.get_tile(next);
+            if (!next_tile || next_tile->get_dragon() || !tile->get_edge(direction).is_passable()
+                || tile->get_edge(direction).is_portal()
+                || std::find(seen.begin(), seen.end(), next) != seen.end())
+                continue;
+            seen.push_back(next);
+            open.push_back(next);
+        }
+    }
+    return static_cast<int>(seen.size());
+}
+
+int exits(unswbc::Controller const& ct, unswbc::Position const position)
+{
+    auto const* tile = ct.get_tile(position);
+    if (!tile)
+        return 0;
+
+    int count = 0;
+    for (auto const direction : unswbc::Direction::get_direction_list()) {
+        auto const* next = ct.get_tile(position.add_dir(direction));
+        count += next && !next->get_dragon() && tile->get_edge(direction).is_passable()
+                 && !tile->get_edge(direction).is_portal();
+    }
+    return count;
+}
+
+unswbc::Position choose_target(unswbc::Controller const& ct)
+{
+    auto target = ct.get_position();
+    int best_pearl_distance = std::numeric_limits<int>::max();
+    int best_countdown = std::numeric_limits<int>::max();
+
+    for (auto const& tile : ct.get_tiles()) {
+        int const d = distance(ct.get_position(), tile.get_position(), *unswbc::game);
+        if (tile.has_pearl() && d < best_pearl_distance) {
+            target = tile.get_position();
+            best_pearl_distance = d;
+        } else if (best_pearl_distance == std::numeric_limits<int>::max()
+                   && tile.get_pearl_time() >= 0
+                   && tile.get_pearl_time() < best_countdown) {
+            target = tile.get_position();
+            best_countdown = tile.get_pearl_time();
+        }
+    }
+    return target;
+}
+
+unswbc::Direction choose_move(unswbc::Controller const& ct, unswbc::Game const& game)
+{
+    auto const target = choose_target(ct);
+    auto const facing = ct.get_dir();
+    std::array const directions{facing, facing.get_left(), facing.get_right()};
+    auto best = facing;
+    std::array best_score{-1, -1, -1, -1, std::numeric_limits<int>::min()};
+    bool found = false;
+
+    for (auto const direction : directions) {
+        if (!safe_step(ct, direction))
+            continue;
+
+        auto const* tile = ct.get_tile(ct.get_position());
+        auto const next = ct.get_position().add_dir(direction);
+        auto const* next_tile = ct.get_tile(next);
+        std::array const score{
+            tile->get_edge(direction).is_portal() ? 0 : 1,
+            exits(ct, next),
+            free_space(ct, next),
+            next_tile->has_pearl() ? 1 : 0,
+            -distance(next, target, game),
+        };
+
+        if (!found || score > best_score) {
+            best = direction;
+            best_score = score;
+            found = true;
+        }
+    }
+    return best;
+}
+
+} // namespace
 
 int main()
 {
     auto [ct, game] = unswbc::init();
 
-    // Seed so we get the same random generator every time.
-    std::mt19937 shuffler(0);
-
-    while (unswbc::update(ct, game))
-    {
-        // Step onto the first open neighbouring tile.
-        auto const here = ct.get_position();
-        auto const* hereTile = ct.get_tile(here);
-        bool moved = false;
-
-        auto directions = unswbc::Direction::get_direction_list();
-        std::shuffle(directions.begin(), directions.end(), shuffler);
-
-        for (auto const direction : directions)
-        {
-            if (hereTile && !hereTile->get_edge(direction).is_passable())
-            {
-                continue;
-            }
-
-            auto const* ahead = ct.get_tile(here.add_dir(direction));
-            if (ahead && ahead->get_dragon())
-            {
-                continue;
-            }
-
-            ct.output_log("Moving in", direction);
-            ct.make_move(direction);
-            moved = true;
-            break;
-        }
-
-        if (!moved)
-        {
-            ct.make_move(unswbc::Direction::NORTH);
-        }
+    while (unswbc::update(ct, game)) {
+        if (!has_safe_step(ct) && ct.get_unit_count() == 1 && ct.can_split(2))
+            ct.do_split(2); // Emergency escape only; strategic splitting remains untested.
+        else
+            ct.make_move(choose_move(ct, game));
         unswbc::end_turn();
     }
 }

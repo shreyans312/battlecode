@@ -1,2 +1,17 @@
-# battlecode
-battlecode submission by team - !ghaplebaaz
+# Battlecode 2026
+
+C++20 bot for team **!ghaplebaaz**.
+
+The starter follows visible pearls and countdowns while prioritising survival:
+
+- never reverses into its neck;
+- avoids visible bodies and kelp;
+- prefers moves with multiple exits and more reachable space;
+- treats unseen portal exits as a last resort;
+- uses a minimum-size emergency split only when the team's last dragon is trapped.
+
+Run the full bundled-map self-play check from the repository's parent directory:
+
+```powershell
+.\battlecode\test.ps1
+```
