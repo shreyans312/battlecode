@@ -164,8 +164,8 @@ int main()
             ct.do_split(2);
         else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= split_length
                  && ct.get_unit_count() < std::min(24, std::max(8, area / 96))
-                 && ct.can_split(4))
-            ct.do_split(4);
+                 && ct.can_split(2))
+            ct.do_split(2);
         else
             ct.make_move(choose_move(ct, game, visits));
         unswbc::end_turn();
