@@ -36,6 +36,7 @@ def main() -> int:
     parser.add_argument("champion", nargs="?")
     parser.add_argument("--cli", default=str(DEFAULT_CLI))
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--output", type=Path, help="Also retain the per-game CSV for this experiment")
     args = parser.parse_args()
     if args.self_test:
         self_test()
@@ -43,8 +44,15 @@ def main() -> int:
     if not args.candidate or not args.champion:
         parser.error("candidate and champion are required")
 
-    writer = csv.writer(sys.stdout)
-    writer.writerow(["map", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"])
+    saved = args.output.open("x", newline="") if args.output else None
+    writers = [csv.writer(sys.stdout)] + ([csv.writer(saved)] if saved else [])
+    def emit(row):
+        for writer in writers:
+            writer.writerow(row)
+        sys.stdout.flush()
+        if saved:
+            saved.flush()
+    emit(["map", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"])
     for map_path in sorted((ROOT / "bots/maps").glob("*.map")):
         for side in "AB":
             bots = [args.candidate, args.champion] if side == "A" else [args.champion, args.candidate]
@@ -59,7 +67,7 @@ def main() -> int:
                 print(run.stdout, file=sys.stderr)
                 return run.returncode
             result, rounds, deaths = parse(run.stdout, side)
-            writer.writerow([
+            emit([
                 map_path.stem,
                 side,
                 result,
@@ -70,7 +78,8 @@ def main() -> int:
                 deaths["hit a wall"],
                 deaths["no valid action"],
             ])
-            sys.stdout.flush()
+    if saved:
+        saved.close()
     return 0
 
 

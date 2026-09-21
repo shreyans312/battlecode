@@ -44,23 +44,37 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
     return ahead && !ahead->get_dragon();
 }
 
-std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
+std::optional<std::vector<unswbc::Direction>> worker_attack(unswbc::Controller const& ct)
 {
     if (ct.get_length() > 3 || ct.get_unit_count() <= 1) return std::nullopt;
     auto const* here = ct.get_tile(ct.get_position());
     if (!here) return std::nullopt;
-    for (auto direction : unswbc::Direction::get_direction_list()) {
-        auto const& edge = here->get_edge(direction);
-        if (!edge.is_passable() || edge.is_portal()) continue;
-        auto const* tile = ct.get_tile(ct.get_position().add_dir(direction));
+    auto worthwhile = [&](unswbc::Position position) {
+        auto const* tile = ct.get_tile(position);
         auto const* enemy = tile ? tile->get_dragon() : nullptr;
-        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) continue;
+        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) return false;
         int visible_length = 0;
         for (auto const& seen : ct.get_tiles()) {
             auto const* part = seen.get_dragon();
             if (part && part->get_id() == enemy->get_id()) ++visible_length;
         }
-        if (visible_length >= ct.get_length()) return direction;
+        return visible_length >= ct.get_length();
+    };
+    for (auto direction : unswbc::Direction::get_direction_list()) {
+        auto const& edge = here->get_edge(direction);
+        if (!edge.is_passable() || edge.is_portal()) continue;
+        if (worthwhile(ct.get_position().add_dir(direction))) return std::vector{direction};
+    }
+    if (!can_sprint(ct.get_length(), 2)) return std::nullopt;
+    for (auto first : unswbc::Direction::get_direction_list()) {
+        if (!safe_step(ct, first)) continue;
+        auto const position = ct.get_position().add_dir(first);
+        auto const* tile = ct.get_tile(position);
+        for (auto second : unswbc::Direction::get_direction_list()) {
+            auto const& edge = tile->get_edge(second);
+            if (!edge.is_passable() || edge.is_portal()) continue;
+            if (worthwhile(position.add_dir(second))) return std::vector{first, second};
+        }
     }
     return std::nullopt;
 }
@@ -202,6 +216,17 @@ int main()
     controller.unit_count = 2;
     controller.vision.get_tile({5, 4})->dragon_part->team = unswbc::Team::A;
     assert(!bot::worker_attack(controller));
+    controller.length = 3;
+    controller.vision = unswbc::Vision({here, north,
+        unswbc::Tile({5, 3}, unswbc::DragonPart({5, 3}, 1, unswbc::Team::B, unswbc::Direction::EAST, true)),
+        unswbc::Tile({4, 3}, unswbc::DragonPart({4, 3}, 1, unswbc::Team::B, unswbc::Direction::EAST, false)),
+        unswbc::Tile({3, 3}, unswbc::DragonPart({3, 3}, 1, unswbc::Team::B, unswbc::Direction::EAST, false))});
+    assert(bot::worker_attack(controller)->size() == 2);
+    controller.length = 2;
+    assert(!bot::worker_attack(controller));
+    controller.length = 3;
+    controller.vision.get_tile({5, 4})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::PORTAL;
+    assert(!bot::worker_attack(controller));
 }
 #else
 int main()
@@ -212,7 +237,7 @@ int main()
         bool const scorer = bot::protect_scorer(ct.get_id(), width, height);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
         if (attack) {
-            ct.make_move(*attack);
+            ct.make_moves(*attack);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("worker head trade");
 #endif
