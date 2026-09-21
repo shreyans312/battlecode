@@ -1,5 +1,18 @@
 # Strategy and experiment ledger
 
+## Elimination-focused rewrite - 2026-09-21
+
+Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:
+
+- **Roles.** `dragon_id % 3 == 0` is FARMER (camps lowest-countdown/pearl tiles), the rest are HUNTER (seeks trades and roams toward enemy heads). Deterministic from ID alone since split children start with no parent memory.
+- **Pocket-avoiding pathfinding.** Single joint BFS over the 7x7 window tags each reachable tile with its first-step branch; branches below an area threshold (`min(length, 8)`) are rejected unless every branch fails it (graceful degrade), replacing the old "closest pearl, else lowest countdown" rule with the same idea plus flood-fill safety.
+- **Portal memory.** No geometry is assumed (mechanics.md trap #2). Every actual single-step portal crossing is recorded as `(tile, direction) -> observed landing`; a portal is only folded into the BFS as a real edge once its landing is both known and currently visible/unoccupied. Unknown portals stay blocked except as a last resort.
+- **Elimination trades.** Head-to-head always kills both dragons regardless of length, so it is purely a numbers game. A visible enemy head with a lower ID has already taken its final position this round (ascending-ID turn order) and is a guaranteed trade whenever `unit_count > 1`; a higher-ID head might still dodge and is only taken opportunistically by hunters with `unit_count > 2`.
+- **Rare tactical sprints.** Sprinting is never routine. It fires only for a 2-3 step lookahead path onto an eligible enemy head (closing an elimination trade) or, when genuinely trapped, onto the most open reachable tile in vision. Both triggers are geometry-gated, which is what keeps sprint usage rare rather than a probability roll.
+- **Growth splitting.** Once length crosses a threshold (starts at 9, +6 after every split) and the unit limit allows it, split off roughly a third of length as a new dragon to grow the living-snake count, but only on a turn where the fallback step is already safe (never substitutes for an escape).
+
+Not yet implemented/measured: pearl-spawn racing sprints, and any cross-play evidence for the new aggression thresholds. Next step is self-play across all toolkit maps (both colours) compared against the v0 baseline on `(alive, longest, total)`, then tune the ID/unit_count trade thresholds and the farmer ratio from that evidence.
+
 ## Current stable theory
 
 Preserve at least one dragon; then protect and grow one scorer. Foragers/splits are only useful if their additional collection can be converted into a higher final maximum without making elimination materially likelier. Local navigation and trap avoidance are the immediate bottleneck: the first baseline died mostly to itself before round 500.
