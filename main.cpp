@@ -156,21 +156,16 @@ int main()
     auto [ct, game] = unswbc::init();
     std::unordered_map<unswbc::Position, int, unswbc::PositionHash> visits;
     int const area = game.width * game.height;
-    bool const aggressive = area == 256 && ct.get_length() != 3 && game.round_num < 50;
+    int const split_cap = std::min(game.unit_limit, std::min(24, std::max(4, area / 96)));
 
     while (unswbc::update(ct, game)) {
         visits[ct.get_position()]++;
-        if (aggressive && ct.get_length() >= 4 && ct.can_split(2))
+        if (ct.get_unit_count() < split_cap && ct.can_split(2))
             ct.do_split(2);
         else if (!has_safe_step(ct) && ct.can_split(2))
             ct.do_split(2);
-        else if (!aggressive && (ct.get_id() > 1 || ct.get_unit_count() == 1)
-                 && ct.get_length() >= (area >= 900 && area <= 1500 ? 18 : 12)
-                 && ct.get_unit_count() < std::min(24, std::max(8, area / 96))
-                 && ct.can_split(2))
-            ct.do_split(2);
         else
-            ct.make_move(choose_move(ct, game, visits, aggressive));
+            ct.make_move(choose_move(ct, game, visits, ct.get_unit_count() > 1));
         unswbc::end_turn();
     }
 }
