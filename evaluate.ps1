@@ -1,4 +1,4 @@
-param([string]$Baseline = '0114cd8')
+param([string]$Baseline = '0114cd8', [string]$Map = '*.map')
 
 $bot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $maps = Join-Path (Split-Path -Parent $bot) 'maps'
@@ -13,7 +13,7 @@ $wins = 0
 $losses = 0
 $draws = 0
 try {
-    Get-ChildItem $maps -Filter '*.map' | Sort-Object Name | ForEach-Object {
+    Get-ChildItem $maps -Filter $Map | Sort-Object Name | ForEach-Object {
         foreach ($currentIsA in $true, $false) {
             $bots = if ($currentIsA) { @($bot, $old) } else { @($old, $bot) }
             $output = & unswbc run --no-replay --no-debug $_.FullName @bots 2>&1 | Out-String

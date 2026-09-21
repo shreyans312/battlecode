@@ -154,13 +154,16 @@ int main()
 {
     auto [ct, game] = unswbc::init();
     std::unordered_map<unswbc::Position, int, unswbc::PositionHash> visits;
+    int const area = game.width * game.height;
+    // ponytail: map area is a coarse pearl-density proxy; replace when more ladder replays disagree.
+    int const split_length = area >= 900 && area <= 1500 ? 18 : 12;
 
     while (unswbc::update(ct, game)) {
         visits[ct.get_position()]++;
         if (!has_safe_step(ct) && ct.get_unit_count() == 1 && ct.can_split(2))
             ct.do_split(2);
-        else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= 12
-                 && ct.get_unit_count() < std::min(24, std::max(8, game.width * game.height / 96))
+        else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= split_length
+                 && ct.get_unit_count() < std::min(24, std::max(8, area / 96))
                  && ct.can_split(4))
             ct.do_split(4);
         else
