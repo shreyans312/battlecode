@@ -28,3 +28,5 @@ This clears the current bot but is a modest improvement, not proof against the l
 A debug Default match against v9 emitted 679 sonar lines and recorded 137 turns whose recipient held a claim, then completed at round 500. This verifies transmission and reception, not that every received claim changed the chosen move. Replay: `replays/target-claims-default.replay`.
 
 Optimized and UBSan self-checks passed for encoding, expiry, validation, alternative selection and the only-pearl fallback. The official local engine accepted combined movement and sonar output. Native C++ does not expose judge CPU points.
+
+Uploaded as submission 900, v11 `directional-claims-v1`, and verified active. A concurrent v10 `hybrid-split-portal-v1` belongs to separate team work and was left untouched.

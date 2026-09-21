@@ -18,6 +18,8 @@ c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/champion/main.cpp -o /tmp/strategy-
 
 Rollback v8 is retained at `11fa2b2`; local champion v7 is unchanged. Risk/sonar experiments remain on `experiment/risk-sonar-v9`. Candidate self-check:
 
+Active server submission: v11 `directional-claims-v1`, source commit `cc8bd4c`. V9 remains available for rollback.
+
 ```sh
 c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/candidate/main.cpp -o /tmp/candidate-test && /tmp/candidate-test
 git worktree add --detach /tmp/bc-v8 11fa2b2 # only if not already present
