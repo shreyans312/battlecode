@@ -25,3 +25,5 @@ git worktree add --detach /tmp/bc-v8 11fa2b2 # only if not already present
 ```
 
 `-DBOT_DEBUG` enables replay decision indicators; competitive builds omit them. No new dependencies or changes to the official helper. The risk/sonar branch has its own ablation switches; this portal release does not include those unpromoted mechanisms.
+
+Latest [split/portal hedge trials](docs/split-portal-hedge.md): 112 completed games; none beat frozen v9. Failed variants remain in Git history, and candidate source was restored to v9.

@@ -1,0 +1,17 @@
+map,candidate_side,result,rounds,self,other,head,wall,no_action
+Colosseum,A,loss,14,0,0,2,0,0
+Colosseum,B,loss,84,0,5,48,0,0
+arena,A,loss,42,0,8,44,0,0
+arena,B,loss,61,0,23,70,0,0
+big_empty,A,loss,500,15,38,664,0,0
+big_empty,B,win,500,20,56,562,0,0
+default,A,loss,443,2,57,130,0,0
+default,B,win,500,1,42,228,0,0
+default_small,A,loss,172,0,6,32,0,0
+default_small,B,loss,107,0,2,16,0,0
+queen_of_spades,A,loss,489,26,25,130,0,0
+queen_of_spades,B,win,500,39,38,142,0,0
+schooltime,A,loss,500,19,178,584,0,0
+schooltime,B,loss,500,15,120,488,0,0
+trophy,A,loss,144,0,5,52,0,0
+trophy,B,win,60,0,0,14,0,0

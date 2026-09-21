@@ -36,43 +36,6 @@ constexpr bool protect_scorer(int id, int width, int height)
     return id < 2 && width * height >= 32 * 32;
 }
 
-#ifdef DISABLE_ACTIVE_PORTALS
-constexpr int scout_length = 3, scout_cooldown = 32;
-constexpr unsigned scout_chance = 5, stalled_chance = 25;
-#else
-constexpr int scout_length = 5, scout_cooldown = 12;
-constexpr unsigned scout_chance = 15, stalled_chance = 50;
-#endif
-
-constexpr bool split_policy(bool scorer, int length, int units, int round, int last_split, bool grower)
-{
-#ifdef DISABLE_HEDGED_SPLIT
-    return !scorer && length >= 4;
-#else
-    if (round - last_split < 4) return false;
-    if (scorer) return units <= 2 && round < 250 && length >= 8;
-    return length >= (grower ? 6 : 4); // Only a minority retains four segments.
-#endif
-}
-
-bool body_clear_of_portals(unswbc::Controller const& ct)
-{
-    int visible = 0;
-    for (auto const& tile : ct.get_tiles()) {
-        auto const* part = tile.get_dragon();
-        if (!part || part->get_id() != ct.get_id()) continue;
-        ++visible;
-        if (part->is_head()) continue;
-        auto const direction = part->get_dir();
-        auto const& edge = tile.get_edge(direction);
-        if (!edge.is_passable() || edge.is_portal()) return false;
-        auto const* next = ct.get_tile(tile.position.add_dir(direction));
-        auto const* front = next ? next->get_dragon() : nullptr;
-        if (!front || front->get_id() != ct.get_id()) return false;
-    }
-    return visible == ct.get_length();
-}
-
 // Reproducible pseudorandom risk: no clock, entropy source or shared memory.
 std::uint32_t portal_roll(int id, int round)
 {
@@ -89,7 +52,6 @@ struct PortalScout {
     int previous_length = -1;
     int last_growth = 0;
     int last_crossing = -1000;
-    bool split_after_crossing = false;
     std::unordered_set<int> explored;
 
     void observe(unswbc::Controller const& ct, int round)
@@ -103,10 +65,10 @@ struct PortalScout {
     {
         auto const [width, height] = game.get_map_size();
         int const round = game.get_round_num();
-        if (protect_scorer(ct.get_id(), width, height) || ct.get_length() > scout_length
-            || ct.get_unit_count() < 3 || round - last_crossing < scout_cooldown)
+        if (protect_scorer(ct.get_id(), width, height) || ct.get_length() > 3
+            || ct.get_unit_count() < 3 || round - last_crossing < 32)
             return std::nullopt;
-        if (roll >= (round - last_growth >= 12 ? stalled_chance : scout_chance)) return std::nullopt;
+        if (roll >= (round - last_growth >= 12 ? 25u : 5u)) return std::nullopt;
         auto const* here = ct.get_tile(ct.get_position());
         if (!here) return std::nullopt;
         for (auto direction : unswbc::Direction::get_direction_list()) {
@@ -127,7 +89,6 @@ struct PortalScout {
             // One try per portal ID; add reusable portal routing after evidence.
             explored.insert(id);
             last_crossing = round;
-            split_after_crossing = false;
             return direction;
         }
         return std::nullopt;
@@ -155,15 +116,6 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
     if (!here || !here->get_edge(direction).is_passable() || here->get_edge(direction).is_portal()) return false;
     auto const* ahead = ct.get_tile(ct.get_position().add_dir(direction));
     return ahead && !ahead->get_dragon();
-}
-
-bool emergency_split(unswbc::Controller const& ct)
-{
-    if (!ct.can_split(2)) return false;
-    for (auto direction : unswbc::Direction::get_direction_list()) {
-        if (safe_step(ct, direction)) return false;
-    }
-    return true;
 }
 
 std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
@@ -345,7 +297,7 @@ int main()
     controller.unit_count = 3;
     game.round_num = 1;
     scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, bot::scout_chance));
+    assert(!scout.choose(controller, game, 5));
     int risk5 = 0, risk25 = 0;
     for (int seed = 0; seed < 10000; ++seed) {
         auto roll = bot::portal_roll(seed, 100);
@@ -358,17 +310,17 @@ int main()
     controller.unit_count = 1;
     assert(!scout.choose(controller, game, 0));
     controller.unit_count = 3;
-    controller.length = bot::scout_length + 1;
+    controller.length = 4;
     assert(!scout.choose(controller, game, 0));
     controller.length = 2;
-    assert(!scout.choose(controller, game, bot::stalled_chance));
-    assert(scout.choose(controller, game, bot::stalled_chance - 1) == unswbc::Direction::NORTH);
+    assert(!scout.choose(controller, game, 25));
+    assert(scout.choose(controller, game, 24) == unswbc::Direction::NORTH);
     game.round_num = 45;
     assert(!scout.choose(controller, game, 0)); // Do not loop through the same portal.
     scout.explored.clear();
     controller.length = 3;
     scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, bot::scout_chance)); // Growth restores the lower risk rate.
+    assert(!scout.choose(controller, game, 5)); // Growth restores the lower risk rate.
     game.round_num = 57;
     auto partner = unswbc::Tile({1, 1});
     partner.get_edge(unswbc::Direction::NORTH) = unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
@@ -392,29 +344,6 @@ int main()
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::EAST);
     controller.vision.get_tile({5, 4})->pearl = true;
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::NORTH);
-#ifndef DISABLE_HEDGED_SPLIT
-    static_assert(!bot::split_policy(false, 4, 4, 100, 0, true));
-    static_assert(bot::split_policy(false, 6, 4, 100, 0, true));
-    static_assert(bot::split_policy(false, 4, 4, 100, 0, false));
-    static_assert(!bot::split_policy(false, 12, 4, 100, 98, false));
-    static_assert(bot::split_policy(true, 8, 2, 100, 0, false));
-    static_assert(!bot::split_policy(true, 30, 5, 100, 0, false));
-    static_assert(!bot::split_policy(true, 30, 2, 400, 0, false));
-#endif
-    controller.length = 2;
-    auto tail = unswbc::Tile({5, 6}, unswbc::DragonPart({5, 6}, 0, unswbc::Team::A,
-        unswbc::Direction::NORTH, false));
-    controller.vision = unswbc::Vision({here, tail});
-    assert(bot::body_clear_of_portals(controller));
-    controller.vision.get_tile({5, 6})->get_edge(unswbc::Direction::NORTH) =
-        unswbc::Edge(true, unswbc::EdgeType::PORTAL, 9);
-    assert(!bot::body_clear_of_portals(controller));
-    controller.vision = unswbc::Vision({here});
-    assert(!bot::body_clear_of_portals(controller));
-    controller.length = 4;
-    assert(bot::emergency_split(controller));
-    controller.vision = unswbc::Vision({here, north});
-    assert(!bot::emergency_split(controller));
 }
 #else
 int main()
@@ -422,7 +351,6 @@ int main()
     auto [ct, game] = unswbc::init();
     bot::PortalScout scout;
     bot::Exploration exploration;
-    int last_split = -1000;
     while (unswbc::update(ct, game)) {
         scout.observe(ct, game.get_round_num());
         auto const [width, height] = game.get_map_size();
@@ -430,51 +358,27 @@ int main()
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
-        bool split = ct.can_split(2) && bot::split_policy(scorer, ct.get_length(), ct.get_unit_count(),
-            game.get_round_num(), last_split, ct.get_id() >= 4 && ct.get_unit_count() >= 4
-                && bot::portal_roll(ct.get_id(), 0) < 25);
-        bool const emergency = bot::emergency_split(ct);
-        bool post_portal = false;
-#ifndef DISABLE_ACTIVE_PORTALS
-        bool const recent_portal = !scout.split_after_crossing
-            && game.get_round_num() > scout.last_crossing && game.get_round_num() - scout.last_crossing <= 16;
-        if (recent_portal) {
-            bool const clear = bot::body_clear_of_portals(ct);
-            if (!clear) split = false; // Do not leave a child behind at the entrance.
-            else post_portal = !scorer && ct.can_split(2) && game.get_round_num() - last_split >= 8;
-        }
-        auto const portal = (!attack && !post_portal && !emergency)
-            ? scout.choose(ct, game, bot::portal_roll(ct.get_id(), game.get_round_num())) : std::nullopt;
-#else
-        auto const portal = (!attack && !split && !emergency)
-            ? scout.choose(ct, game, bot::portal_roll(ct.get_id(), game.get_round_num())) : std::nullopt;
-#endif
         if (attack) {
             ct.make_move(*attack);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("worker head trade");
 #endif
-        } else if (portal) {
-            ct.make_move(*portal);
-#ifdef BOT_DEBUG
-            ct.set_indicator_string("portal scout");
-#endif
-        } else if (split || post_portal || emergency) {
+        } else if (!scorer && ct.can_split(2)) {
             ct.do_split(2);
-            last_split = game.get_round_num();
-            scout.split_after_crossing = true;
 #ifdef BOT_DEBUG
-            ct.set_indicator_string(emergency ? "emergency split=2"
-                : post_portal ? "post-portal split=2" : "hedged split=2");
+            ct.set_indicator_string("split=2");
 #endif
         } else {
-            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr);
-#ifndef DISABLE_ACTIVE_PORTALS
-            if (ct.get_tile(ct.get_position())->get_edge(move).is_portal()) {
-                scout.last_crossing = game.get_round_num();
-                scout.split_after_crossing = false;
-            }
+            auto const portal = scout.choose(ct, game, bot::portal_roll(ct.get_id(), game.get_round_num()));
+            if (portal) {
+                ct.make_move(*portal);
+#ifdef BOT_DEBUG
+                ct.set_indicator_string("portal scout");
 #endif
+                unswbc::end_turn();
+                continue;
+            }
+            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr);
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
