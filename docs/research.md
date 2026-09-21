@@ -1,0 +1,75 @@
+# Strategy and experiment ledger
+
+## Current stable theory
+
+Preserve at least one dragon; then protect and grow one scorer. Foragers/splits are only useful if their additional collection can be converted into a higher final maximum without making elimination materially likelier. Local navigation and trap avoidance are the immediate bottleneck: the first baseline died mostly to itself before round 500.
+
+## Baseline v0 - 2026-09-21
+
+Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.
+
+Self-play on toolkit 0.3.6 maps (same program both colours):
+
+| Map | End | Result | Recorded deaths |
+| --- | ---: | --- | --- |
+| Colosseum | 92 | draw, elimination | 2 self |
+| arena | 67 | B win, elimination | 1 self |
+| big_empty | 385 | draw, elimination | 6 self |
+| default | 435 | B win, elimination | 6 self, 1 other-body |
+| default_small | 150 | draw, elimination | 4 self |
+| queen_of_spades | 157 | B win, elimination | 2 self, 1 other-body |
+| schooltime | 135 | A win, elimination | 4 self |
+| trophy | 53 | draw, elimination | 2 self, 2 head-to-head |
+
+Checks: compiled with `-std=c++20 -O2`; collision/sprint/split/score self-check passes; no crashes, malformed output, no-valid-action deaths, or local timeouts. C++ CPU points remain **UNKNOWN** because the official local sandbox supports Python only. The CLI does not expose longest-dragon length, pearl collection, or cause attribution beyond death events, so a richer evaluator remains required.
+
+Root cause: the bot chooses resource targets without checking whether the first move leaves enough future reachable space. Final self-collision is the symptom; entering a pocket or closing a coil is the earlier decision.
+
+## Next five experiments by information/hour
+
+1. **Local safe-space gate.** Candidate rejects moves whose visible flood-fill is smaller than a conservative function of current length. Accept if elimination/self-deaths fall without losing a majority of lexicographic outcomes versus v0 across both colours.
+2. **Target timing.** Compare lowest-countdown targeting with minimizing `max(arrival_distance, countdown)` and with visible-pearl-only roaming. Accept on pearl/length gain without survival regression.
+3. **Enemy-head risk.** Penalize tiles a higher-ID enemy head can enter after us; separately test aggression when behind. Accept on fewer head-to-head/other-body deaths and cross-play gain.
+4. **Bounded emergency split.** Allow only original dragons, at most once, when no safe move exists; compare survival benefit against longest-length loss. Kill if it creates congestion or does not prevent elimination.
+5. **Portal memory.** Record paired portal edges after observing both and permit only exits known clear/reachable. Accept on portal maps; require no regression on non-portal maps.
+
+## Research matrix
+
+| Idea | Relevant mechanic | Expected advantage | Runtime | Dev | Classification / minimal test |
+| --- | --- | --- | --- | --- | --- |
+| Visible flood-fill | Survival, snake body | Avoid pockets/coils | low | low | **IMPLEMENT NOW**: score four first steps by reachable visible tiles |
+| Time-expanded planning / reservations | Sequential moving bodies | Predict vacated/claimed tiles | medium-high | high | **DEFER**: 7x7 two-ply prototype only after static flood-fill works |
+| MAPF / conflict-based search | Many friendly dragons | Reduce congestion | too high per dragon | high | **REJECT now**: no shared state and independent turns make centralized CBS a poor fit; revisit offline coordination protocol |
+| Hamiltonian movement | Long-snake survival | Space-preserving cycles | low | medium | **PROTOTYPE** only on open/sparse archetype; kelp, portals, and pearls break a global fixed cycle |
+| Voronoi territory | Pearl allocation | Reduce collector overlap | medium | medium | **PROTOTYPE** after persistent map memory |
+| Pursuit-evasion / local minimax | Enemy scorer combat | Trap or escape | medium | medium | **PROTOTYPE** 2-ply only in local encounters |
+| MCTS | Tactical sequences | Flexible local planning | high/variable | high | **DEFER**: deterministic shallow enumeration is cheaper and diagnosable |
+| Multi-agent foraging / swarm allocation | Pearl collection | Coverage with less overlap | low-medium | medium | **PROTOTYPE** deterministic region claims derived from ID/symmetry |
+| Minimal sonar protocol | Decentralized team | Share portal/threat/claim info | low | medium | **PROTOTYPE** only after communication-free baseline; must remain spoof-safe |
+| Dec-POMDP / POMG policy | Independent 7x7 views | Principled partial observability | prohibitive | very high | **DEFER**: use explicit memory and scripted policies first |
+| Bayesian opponent model | Non-transitive meta | Condition aggression/endgame | medium | high | **DEFER** until replay features and opponent portfolio exist |
+| Online spawn-interval ID | Hidden pearl gaps | Predict yield regions | low | medium | **PROTOTYPE** min/max bounds from observed resets |
+| Contextual bandit | Choose local heuristic | Online adaptation | low | medium | **REVISIT** after contexts/actions have repeated samples |
+| Historical self-play | Robustness | Prevent regressions | offline | low | **IMPLEMENT NOW** via Git snapshots and both-colour cross-play |
+| Fictitious play / double oracle | Strategy portfolio | Counter mixtures, expose cycles | offline | medium | **PROTOTYPE** on empirical payoff matrix, no RL required |
+| PSRO / specialized exploiters | Non-transitive strategies | Robust meta-policy | offline-high | high | **DEFER** until at least 5 distinct archetypes exist |
+| AlphaStar-style league | Diverse opponents | Robustness to exploiters | extreme | extreme | **REJECT for now**: simulation/compute and inference gates are unmet |
+| Constant tuning / evolutionary search | Thresholds | Cheap gains | offline-low | low | **PROTOTYPE** after evaluator exposes lexicographic outcomes |
+| PBT | Dynamic schedules | Phase-dependent thresholds | offline-high | high | **DEFER** until static tuning shows signal |
+| MAP-Elites / novelty | Strategy diversity | Discover non-transitive niches | offline-high | medium | **REVISIT** with descriptors such as split rate/aggression/portal use |
+| Bayesian optimization | Expensive constants | Sample-efficient tuning | offline-medium | medium | **DEFER**; grid/random search first for few constants |
+| Risk-sensitive / CVaR | Unknown maps/opponents | Reduce catastrophic elimination | offline-medium | medium | **PROTOTYPE** promote on worst-map survival as well as mean payoff |
+| Robust optimization / domain randomization | Withheld maps | Generalize beyond bundle | offline-medium | medium | **IMPLEMENT NOW** after custom symmetric map generator |
+| Curriculum learning | Complex behavior | Stage difficult scenarios | offline-high | medium | **DEFER** until any learned component is justified |
+| Imitation from public replays | Strong public tactics | Bootstrap local scoring | offline-high | high | **DEFER**: no labelled actions/state extractor yet |
+| Program synthesis / code evolution | Heuristic discovery | Search inspectable policies | offline-high | high | **REVISIT** for small scoring expressions only |
+| Adversarial map generation | Edge cases | Reveal brittle logic | offline-medium | medium | **PROTOTYPE** targeted traps/portals first; full generator later |
+
+Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org/abs/1711.00832), [population-based training](https://arxiv.org/abs/1711.09846), [MAP-Elites](https://arxiv.org/abs/1504.04909), and [population-based multi-agent training on randomized environments](https://arxiv.org/abs/1807.01281). Battlecode-specific workflow evidence comes from the [2025 winner postmortem](https://battlecode.org/assets/files/postmortem-2025-just-woke-up.pdf), [2026 runner-up postmortem](https://battlecode.org/assets/files/postmortem-2026-generalized-strokes-theorem.pdf), and [XSquare's guide](https://battlecode.org/assets/files/battlecode-guide-xsquare.pdf): start simple, A/B every map and colour, inspect replays, copy only understood mechanisms, keep changes isolated, and prefer robust primitives over exotic optimization.
+
+## Human parallel tasks
+
+- Watch one representative loss per map and record the earliest move that reduced escape space, not the final collision.
+- Design one symmetric map each for a cul-de-sac, narrow coil, unknown portal exit, and two-head race.
+- Challenge the scorer hypothesis: describe a map where splitting early should raise final longest length, with a falsifiable threshold.
+- Inspect public top battles for whether leading bots split, sprint, camp countdowns, or deliberately avoid portals; record observations without submitting our candidate.
