@@ -167,25 +167,20 @@ int main()
 int main()
 {
     auto [ct, game] = unswbc::init();
-    bool first_turn = true;
-    bool emergency_split_available = false;
     while (unswbc::update(ct, game)) {
-        if (first_turn) {
-            emergency_split_available = game.get_round_num() == 1;
-            first_turn = false;
-        }
-        auto const move = bot::choose_move(ct);
-        bool const trapped = !bot::safe_step(ct, move);
-        if (trapped && emergency_split_available && ct.can_split(2)) {
+        if (ct.can_split(2)) {
             ct.do_split(2);
-            emergency_split_available = false;
-        } else {
-            ct.make_move(move);
-        }
 #ifdef BOT_DEBUG
-        auto const space = trapped ? 0 : bot::reachable_space(ct, move);
-        ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value));
+            ct.set_indicator_string("split=2");
 #endif
+        } else {
+            auto const move = bot::choose_move(ct);
+            ct.make_move(move);
+#ifdef BOT_DEBUG
+            auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
+            ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value));
+#endif
+        }
         unswbc::end_turn();
     }
 }
