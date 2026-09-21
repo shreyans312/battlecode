@@ -431,7 +431,8 @@ int main()
             !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
         bool split = ct.can_split(2) && bot::split_policy(scorer, ct.get_length(), ct.get_unit_count(),
-            game.get_round_num(), last_split, bot::portal_roll(ct.get_id(), 0) < 25);
+            game.get_round_num(), last_split, ct.get_id() >= 4 && ct.get_unit_count() >= 4
+                && bot::portal_roll(ct.get_id(), 0) < 25);
         bool const emergency = bot::emergency_split(ct);
         bool post_portal = false;
 #ifndef DISABLE_ACTIVE_PORTALS
