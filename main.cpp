@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -75,6 +76,17 @@ int exits(unswbc::Controller const& ct, unswbc::Position const position)
     return count;
 }
 
+int head_risk(unswbc::Controller const& ct, unswbc::Position const position,
+              unswbc::Game const& game)
+{
+    return static_cast<int>(std::count_if(ct.get_tiles().begin(), ct.get_tiles().end(),
+        [&](auto const& tile) {
+            auto const* dragon = tile.get_dragon();
+            return dragon && dragon->is_head() && dragon->get_id() != ct.get_id()
+                   && distance(position, tile.get_position(), game) <= 1;
+        }));
+}
+
 unswbc::Position choose_target(unswbc::Controller const& ct)
 {
     auto target = ct.get_position();
@@ -96,13 +108,17 @@ unswbc::Position choose_target(unswbc::Controller const& ct)
     return target;
 }
 
-unswbc::Direction choose_move(unswbc::Controller const& ct, unswbc::Game const& game)
+unswbc::Direction choose_move(
+    unswbc::Controller const& ct, unswbc::Game const& game,
+    std::unordered_map<unswbc::Position, int, unswbc::PositionHash> const& visits)
 {
     auto const target = choose_target(ct);
     auto const facing = ct.get_dir();
     std::array const directions{facing, facing.get_left(), facing.get_right()};
     auto best = facing;
-    std::array best_score{-1, -1, -1, -1, std::numeric_limits<int>::min()};
+    std::array best_score{-1, std::numeric_limits<int>::min(), -1, -1,
+                          std::numeric_limits<int>::min(), -1,
+                          std::numeric_limits<int>::min()};
     bool found = false;
 
     for (auto const direction : directions) {
@@ -112,10 +128,13 @@ unswbc::Direction choose_move(unswbc::Controller const& ct, unswbc::Game const& 
         auto const* tile = ct.get_tile(ct.get_position());
         auto const next = ct.get_position().add_dir(direction);
         auto const* next_tile = ct.get_tile(next);
+        auto const visited = visits.find(next);
         std::array const score{
             tile->get_edge(direction).is_portal() ? 0 : 1,
-            exits(ct, next),
+            -head_risk(ct, next, game),
             free_space(ct, next),
+            exits(ct, next),
+            visited == visits.end() ? 0 : -visited->second,
             next_tile->has_pearl() ? 1 : 0,
             -distance(next, target, game),
         };
@@ -134,12 +153,18 @@ unswbc::Direction choose_move(unswbc::Controller const& ct, unswbc::Game const& 
 int main()
 {
     auto [ct, game] = unswbc::init();
+    std::unordered_map<unswbc::Position, int, unswbc::PositionHash> visits;
 
     while (unswbc::update(ct, game)) {
+        visits[ct.get_position()]++;
         if (!has_safe_step(ct) && ct.get_unit_count() == 1 && ct.can_split(2))
-            ct.do_split(2); // Emergency escape only; strategic splitting remains untested.
+            ct.do_split(2);
+        else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= 12
+                 && ct.get_unit_count() < std::min(24, std::max(8, game.width * game.height / 96))
+                 && ct.can_split(4))
+            ct.do_split(4);
         else
-            ct.make_move(choose_move(ct, game));
+            ct.make_move(choose_move(ct, game, visits));
         unswbc::end_turn();
     }
 }
