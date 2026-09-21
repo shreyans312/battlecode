@@ -2,7 +2,7 @@ param([string]$Baseline = '0114cd8', [string]$Map = '*.map')
 
 $bot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $maps = Join-Path (Split-Path -Parent $bot) 'maps'
-$old = Join-Path ([System.IO.Path]::GetTempPath()) "battlecode-$Baseline"
+$old = Join-Path ([System.IO.Path]::GetTempPath()) "battlecode-$Baseline-$([guid]::NewGuid().ToString('N'))"
 
 Remove-Item -Recurse -Force -ErrorAction Ignore $old
 New-Item -ItemType Directory $old | Out-Null
