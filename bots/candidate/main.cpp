@@ -1,7 +1,6 @@
 #include "helper.hpp"
 
 #include <array>
-#include <algorithm>
 #include <cassert>
 #include <limits>
 #include <queue>
@@ -37,66 +36,39 @@ constexpr bool protect_scorer(int id, int width, int height)
     return id < 2 && width * height >= 32 * 32;
 }
 
-int distance(unswbc::Position a, unswbc::Position b, unswbc::Game const& game)
-{
-    auto const [width, height] = game.get_map_size();
-    int const dx = std::abs(a.x - b.x), dy = std::abs(a.y - b.y);
-    return std::min(dx, width - dx) + std::min(dy, height - dy);
-}
-
-// Workers advertise a pearl they are unlikely to take; only the protected
-// scorer acts on it. The marker is corruption filtering, not authentication.
-std::uint32_t scorer_message(unswbc::Position p, int round, int id, unswbc::Team team)
+// A two-round local claim. It may be intercepted or forged, so it only breaks
+// ties between currently visible pearls and never overrides movement safety.
+std::uint32_t claim_message(unswbc::Position p, int round, int id, unswbc::Team team)
 {
     return (std::uint32_t(team == unswbc::Team::A ? 12 : 13) << 28)
         | (std::uint32_t(id & 127) << 21) | (std::uint32_t(round & 511) << 12)
         | (std::uint32_t(p.y) << 6) | std::uint32_t(p.x);
 }
 
-struct ScorerHint {
+struct PearlClaim {
     std::optional<unswbc::Position> target;
     int expires = -1;
 
-    void receive(unswbc::Controller const& ct, unswbc::Game const& game, bool scorer)
+    void receive(unswbc::Controller const& ct, unswbc::Game const& game)
     {
         int const round = game.get_round_num();
-        if (!scorer || round > expires) target.reset();
-        if (target) {
-            auto const* visible = ct.get_tile(*target);
-            if (visible && !visible->has_pearl()) target.reset();
-        }
-        if (!scorer) return;
+        if (round > expires) target.reset();
         for (auto message : ct.get_sonar_messages()) {
             if ((message >> 28) != (ct.get_team() == unswbc::Team::A ? 12u : 13u)) continue;
             if (((message >> 21) & 127) == unsigned(ct.get_id() & 127)) continue;
             int const age = (round - int((message >> 12) & 511) + 512) % 512;
             unswbc::Position p{int(message & 63), int((message >> 6) & 63)};
             auto const* visible = ct.get_tile(p);
-            if (age > 4 || !p.is_in_map() || (visible && !visible->has_pearl())) continue;
-            if (!target || distance(ct.get_position(), p, game) < distance(ct.get_position(), *target, game)) {
-                target = p;
-                expires = round - age + 4;
-            }
+            if (age > 2 || !p.is_in_map() || (visible && !visible->has_pearl())) continue;
+            target = p;
+            expires = round - age + 2;
+        }
+        if (target) {
+            auto const* visible = ct.get_tile(*target);
+            if (visible && !visible->has_pearl()) target.reset();
         }
     }
 };
-
-void report_for_scorer(unswbc::Controller& ct, unswbc::Game const& game, bool scorer)
-{
-    auto const [width, height] = game.get_map_size();
-    if (scorer || width * height < 32 * 32 || (game.get_round_num() + ct.get_id()) % 3) return;
-    std::optional<unswbc::Position> nearest, offered;
-    for (auto const& tile : ct.get_tiles()) {
-        if (!tile.has_pearl()) continue;
-        if (!nearest || distance(ct.get_position(), tile.position, game)
-            < distance(ct.get_position(), *nearest, game)) nearest = tile.position;
-        if (!offered || distance(ct.get_position(), tile.position, game)
-            > distance(ct.get_position(), *offered, game)) offered = tile.position;
-    }
-    // With one nearby pearl, the worker is likely to consume it before the report arrives.
-    if (offered && (*offered != *nearest || distance(ct.get_position(), *offered, game) > 2))
-        ct.send_sonar(scorer_message(*offered, game.get_round_num(), ct.get_id(), ct.get_team()));
-}
 
 // Reproducible pseudorandom risk: no clock, entropy source or shared memory.
 std::uint32_t portal_roll(int id, int round)
@@ -231,8 +203,10 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
 
 unswbc::Direction choose_move(unswbc::Controller const& ct,
     std::array<int, 64 * 64> const* last_visit = nullptr,
-    std::optional<unswbc::Position> hint = std::nullopt)
+    std::optional<unswbc::Position> claim = std::nullopt,
+    std::optional<unswbc::Position>* chosen_pearl = nullptr)
 {
+    if (chosen_pearl) chosen_pearl->reset();
     struct Node {
         unswbc::Position position;
         unswbc::Direction first;
@@ -263,8 +237,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
     int oldest_visit = std::numeric_limits<int>::max();
     int explore_distance = 0;
     std::optional<unswbc::Direction> explore_move;
-    int hint_distance = hint ? distance(ct.get_position(), *hint, *unswbc::game) : 0;
-    std::optional<unswbc::Direction> hint_move;
+    std::optional<unswbc::Direction> claimed_move;
 
     while (!queue.empty()) {
         auto const current = queue.front();
@@ -276,13 +249,12 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
             fallback = current.first;
             have_fallback = true;
         }
-        if (tile->has_pearl()) return current.first;
-        if (hint) {
-            int const remaining = distance(current.position, *hint, *unswbc::game);
-            if (remaining < hint_distance) {
-                hint_distance = remaining;
-                hint_move = current.first;
+        if (tile->has_pearl()) {
+            if (!claim || current.position != *claim) {
+                if (chosen_pearl) *chosen_pearl = current.position;
+                return current.first;
             }
+            if (!claimed_move) claimed_move = current.first;
         }
         if (last_visit) {
             int const visited = (*last_visit)[current.position.y * 64 + current.position.x];
@@ -308,7 +280,10 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
         }
     }
 
-    if (hint_move) return *hint_move;
+    if (claimed_move) {
+        if (chosen_pearl) *chosen_pearl = claim;
+        return *claimed_move;
+    }
     if (explore_move) return *explore_move;
     if (have_fallback) return fallback;
 
@@ -418,26 +393,34 @@ int main()
     controller.vision.get_tile({5, 4})->pearl = true;
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::NORTH);
 
-    game.width = game.height = 32;
     game.round_num = 100;
-    bot::ScorerHint hint;
-    controller.vision = unswbc::Vision({here, north});
-    controller.sonar_messages = {bot::scorer_message({20, 20}, 100, 2, unswbc::Team::A)};
-    hint.receive(controller, game, true);
-    assert(hint.target == unswbc::Position(20, 20) && hint.expires == 104);
-    game.round_num = 105;
-    hint.receive(controller, game, true);
-    assert(!hint.target);
+    controller.vision = unswbc::Vision({here,
+        unswbc::Tile({5, 4}, std::nullopt, 0, true),
+        unswbc::Tile({6, 5}, std::nullopt, 0, true)});
+    controller.sonar_messages = {bot::claim_message({5, 4}, 100, 2, unswbc::Team::A)};
+    bot::PearlClaim claim;
+    claim.receive(controller, game);
+    assert(claim.target == unswbc::Position(5, 4) && claim.expires == 102);
+    std::optional<unswbc::Position> chosen;
+    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::EAST);
+    assert(chosen == unswbc::Position(6, 5));
+    controller.vision.get_tile({6, 5})->pearl = false;
+    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::NORTH);
+    assert(chosen == unswbc::Position(5, 4)); // Never abandon the only visible pearl.
+    game.round_num = 103;
+    claim.receive(controller, game);
+    assert(!claim.target);
     game.round_num = 100;
     controller.sonar_messages = {
-        bot::scorer_message({20, 20}, 100, 2, unswbc::Team::B),
-        bot::scorer_message({20, 20}, 100, 0, unswbc::Team::A),
-        bot::scorer_message({40, 20}, 100, 2, unswbc::Team::A)};
-    hint.receive(controller, game, true);
-    assert(!hint.target);
-    controller.sonar_messages = {bot::scorer_message({20, 20}, 100, 2, unswbc::Team::A)};
-    hint.receive(controller, game, false);
-    assert(!hint.target); // Workers never follow coordination messages.
+        bot::claim_message({5, 4}, 100, 2, unswbc::Team::B),
+        bot::claim_message({5, 4}, 100, 0, unswbc::Team::A),
+        bot::claim_message({5, 4}, 101, 2, unswbc::Team::A),
+        bot::claim_message({63, 4}, 100, 2, unswbc::Team::A)};
+    claim.receive(controller, game);
+    assert(!claim.target);
+    controller.sonar_messages = {bot::claim_message({6, 5}, 100, 2, unswbc::Team::A)};
+    claim.receive(controller, game);
+    assert(!claim.target); // Locally consumed claims are ignored.
 }
 #else
 int main()
@@ -445,12 +428,12 @@ int main()
     auto [ct, game] = unswbc::init();
     bot::PortalScout scout;
     bot::Exploration exploration;
-    bot::ScorerHint hint;
+    bot::PearlClaim claim;
     while (unswbc::update(ct, game)) {
+        claim.receive(ct, game);
         scout.observe(ct, game.get_round_num());
         auto const [width, height] = game.get_map_size();
         bool const scorer = bot::protect_scorer(ct.get_id(), width, height);
-        hint.receive(ct, game, scorer);
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
@@ -474,15 +457,19 @@ int main()
                 unswbc::end_turn();
                 continue;
             }
-            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr, hint.target);
+            std::optional<unswbc::Position> chosen_pearl;
+            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
+                claim.target, &chosen_pearl);
             ct.make_move(move);
+            if (chosen_pearl && ct.get_unit_count() > 1)
+                ct.send_sonar(bot::claim_message(*chosen_pearl, game.get_round_num(), ct.get_id(), ct.get_team()));
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
             ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value)
-                + (explore ? " explore" : ""));
+                + (explore ? " explore" : "") + (chosen_pearl ? " claim" : "")
+                + (claim.target ? " received" : ""));
 #endif
         }
-        bot::report_for_scorer(ct, game, scorer);
         unswbc::end_turn();
     }
 }
