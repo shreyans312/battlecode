@@ -1,4 +1,5 @@
 *.replay
 **/.unswbc-build/
 __pycache__/
+rl/deep_q_model.bin
 

@@ -1,0 +1,101 @@
+{
+  "seed": 11,
+  "episodes": 128,
+  "actions": 21,
+  "state_tables": 9,
+  "buckets_per_table": 8192,
+  "demonstrations": 4623,
+  "training": {
+    "wins": 7,
+    "losses": 121,
+    "draws": 0
+  },
+  "evaluation": {
+    "wins": 0,
+    "losses": 16,
+    "draws": 0,
+    "games": [
+      {
+        "map": "arena",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "arena",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "big_empty",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "big_empty",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "Colosseum",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "Colosseum",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "default",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "default",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "default_small",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "default_small",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "queen_of_spades",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "queen_of_spades",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "schooltime",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "schooltime",
+        "team": "B",
+        "winner": "A"
+      },
+      {
+        "map": "trophy",
+        "team": "A",
+        "winner": "B"
+      },
+      {
+        "map": "trophy",
+        "team": "B",
+        "winner": "A"
+      }
+    ]
+  },
+  "model_bytes": 6193152
+}
