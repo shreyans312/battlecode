@@ -21,6 +21,8 @@ Three competing explanations: (1) too few profitable attacks, (2) stale/looping 
 
 Frozen v8: commit `11fa2b2`. Attack-only: `1c586f0`. Attack + sonar: `2569394`. Sonar-only: `2569394` compiled with `DISABLE_SPRINT_ATTACK`. Use `DISABLE_PEARL_SONAR` to disable communication for the reciprocal ablation. All checks live under `STRATEGY_SELF_TEST` in `bots/candidate/main.cpp`.
 
+Validation: optimized normal and no-sprint self-checks passed; final undefined-behaviour-sanitized self-check passed; benchmark parser self-check passed. An address-sanitized check stalled without diagnostics and was interrupted, so it is **not** counted as a pass.
+
 ## Initial local results
 
 One game per map and starting colour against frozen v8; eight bundled maps, 16 games per variant. These are development maps, **not** independent/withheld statistical evidence. Win/loss uses the official engine's outcome, not summed-length proxy scores.
@@ -39,7 +41,7 @@ One game per map and starting colour against frozen v8; eight bundled maps, 16 g
 
 All 64 games completed without invalid-action deaths or wall deaths (counts across both teams). Other collision deaths remain. Attack-only is neutral overall; combined and sonar-only have a Default Small regression. No result justifies promotion. Judge CPU points are **UNKNOWN**: native local C++ is not sandbox-metered. No new submission or activation was performed for this experiment.
 
-The fourth variant admits routes with at least `min(best_visible_space, own_length + 2)` reachable cells for non-scorer workers of length at most three with another teammate alive. It still refuses immediately occupied/kelp/portal moves. It improved Queen but regressed Schooltime and had no net gain: **REJECT** for general use and revert from candidate after checkpointing. It does not repair the underlying route memory problem.
+The fourth variant admits routes with at least `min(best_visible_space, own_length + 2)` reachable cells for non-scorer workers of length at most three with another teammate alive. It still refuses immediately occupied/kelp/portal moves. It improved Queen but regressed Schooltime and had no net gain: **REJECT**, checkpointed at `f952935` and reverted from candidate. It does not repair the underlying route memory problem.
 
 An additional debug game on Schooltime against v7 completed 500 rounds in 6.4 seconds of whole-match wall time and won as A. It logged 2,883 outgoing sonar lines, 4,111 turns with a stored pearl hint, and 62 worker-trade indicators. Stored-hint turns are **not** distinct receipts or proof of beneficial action changes. This verifies live protocol use, not causality or judge CPU margin. Replay: `replays/risk-sonar-schooltime.replay`.
 

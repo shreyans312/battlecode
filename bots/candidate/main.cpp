@@ -37,11 +37,6 @@ constexpr bool protect_scorer(int id, int width, int height)
     return id < 2 && width * height >= 32 * 32;
 }
 
-constexpr int space_floor(int best, int length, bool adventurous)
-{
-    return adventurous ? std::min(best, length + 2) : best;
-}
-
 bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     auto const* here = ct.get_tile(ct.get_position());
@@ -169,8 +164,7 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
     return {facing, facing.get_left(), facing.get_right(), facing.get_opposite()};
 }
 
-unswbc::Direction choose_move(unswbc::Controller const& ct, std::optional<unswbc::Position> hint = std::nullopt,
-    bool adventurous = false)
+unswbc::Direction choose_move(unswbc::Controller const& ct, std::optional<unswbc::Position> hint = std::nullopt)
 {
     struct Node {
         unswbc::Position position;
@@ -188,10 +182,9 @@ unswbc::Direction choose_move(unswbc::Controller const& ct, std::optional<unswbc
         spaces[i] = reachable_space(ct, ordered[i]);
         if (spaces[i] > best_space) best_space = spaces[i];
     }
-    int const required_space = space_floor(best_space, ct.get_length(), adventurous);
     for (std::size_t i = 0; i < ordered.size(); ++i) {
         auto const direction = ordered[i];
-        if (spaces[i] < required_space || spaces[i] == 0) continue;
+        if (spaces[i] != best_space || spaces[i] == 0) continue;
         auto next = ct.get_position().add_dir(direction);
         if (seen.insert(next).second) queue.push({next, direction, 1});
     }
@@ -266,9 +259,6 @@ int main()
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
-    static_assert(bot::space_floor(40, 3, true) == 5);
-    static_assert(bot::space_floor(40, 3, false) == 40);
-    static_assert(bot::space_floor(2, 3, true) == 2);
 
     unswbc::Game game(10, 10, 64);
     unswbc::game = &game;
@@ -361,8 +351,7 @@ int main()
             ct.set_indicator_string("split=2");
 #endif
         } else {
-            bool const adventurous = !scorer && ct.get_length() <= 3 && ct.get_unit_count() > 1;
-            auto const move = bot::choose_move(ct, hint.target, adventurous);
+            auto const move = bot::choose_move(ct, hint.target);
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
