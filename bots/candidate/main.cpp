@@ -44,6 +44,27 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
     return ahead && !ahead->get_dragon();
 }
 
+std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
+{
+    if (ct.get_length() > 3 || ct.get_unit_count() <= 1) return std::nullopt;
+    auto const* here = ct.get_tile(ct.get_position());
+    if (!here) return std::nullopt;
+    for (auto direction : unswbc::Direction::get_direction_list()) {
+        auto const& edge = here->get_edge(direction);
+        if (!edge.is_passable() || edge.is_portal()) continue;
+        auto const* tile = ct.get_tile(ct.get_position().add_dir(direction));
+        auto const* enemy = tile ? tile->get_dragon() : nullptr;
+        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) continue;
+        int visible_length = 0;
+        for (auto const& seen : ct.get_tiles()) {
+            auto const* part = seen.get_dragon();
+            if (part && part->get_id() == enemy->get_id()) ++visible_length;
+        }
+        if (visible_length >= ct.get_length()) return direction;
+    }
+    return std::nullopt;
+}
+
 int reachable_space(unswbc::Controller const& ct, unswbc::Direction first)
 {
     auto const start = ct.get_position().add_dir(first);
@@ -170,6 +191,17 @@ int main()
     assert(bot::reachable_space(controller, unswbc::Direction::NORTH) == 1);
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
     assert(!bot::safe_step(controller, unswbc::Direction::NORTH));
+    controller.length = 2;
+    controller.unit_count = 2;
+    controller.vision = unswbc::Vision({here,
+        unswbc::Tile({5, 4}, unswbc::DragonPart({5, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
+        unswbc::Tile({5, 3}, unswbc::DragonPart({5, 3}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false))});
+    assert(bot::worker_attack(controller).has_value());
+    controller.unit_count = 1;
+    assert(!bot::worker_attack(controller));
+    controller.unit_count = 2;
+    controller.vision.get_tile({5, 4})->dragon_part->team = unswbc::Team::A;
+    assert(!bot::worker_attack(controller));
 }
 #else
 int main()
@@ -177,7 +209,14 @@ int main()
     auto [ct, game] = unswbc::init();
     while (unswbc::update(ct, game)) {
         auto const [width, height] = game.get_map_size();
-        if (!bot::protect_scorer(ct.get_id(), width, height) && ct.can_split(2)) {
+        bool const scorer = bot::protect_scorer(ct.get_id(), width, height);
+        auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
+        if (attack) {
+            ct.make_move(*attack);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("worker head trade");
+#endif
+        } else if (!scorer && ct.can_split(2)) {
             ct.do_split(2);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");

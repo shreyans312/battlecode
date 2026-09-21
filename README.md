@@ -8,8 +8,8 @@ c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/champion/main.cpp -o /tmp/strategy-
 ../.venv/bin/python tools/league.py starter=bots/starter stable=bots/champion space=/tmp/bc-space-gate-v1/bots/candidate split=/tmp/bc-split-all-v1/bots/candidate adaptive=bots/candidate
 ```
 
-- `bots/champion`: stable pearl/countdown baseline.
-- `bots/candidate`: current adaptive scorer candidate.
+- `bots/champion`: adaptive scorer v7, the measured local champion.
+- `bots/candidate`: mixed economy with opportunistic worker head trades (experimental v8).
 - `bots/starter`: untouched official C++ starter opponent.
 - `bots/maps`: official toolkit 0.3.6 maps.
 - `tools/bench.py`: two-bot, both-colour map sweep.

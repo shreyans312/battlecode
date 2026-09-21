@@ -27,6 +27,8 @@ Root cause: the bot chooses resource targets without checking whether the first 
 
 ## Split and scorer experiments - 2026-09-21
 
+Latest experiment: v8 `mixed-worker-trades-v1` retains adaptive economy and adds an adjacent enemy-head trade for workers of length 2–3. It requires at least two friendly dragons and visible enemy segment count at least the worker's length; protected scorers cannot attack. The self-check verifies enemy targeting, friendly rejection, and last-dragon protection. One Arena smoke game lost to v7 at round 104. Uploaded at the user's explicit request before full evaluation; strength is unproven. `bots/champion` now preserves v7, while the old baseline remains in Git history.
+
 Public Default-map replays against the live top five showed the same mechanism: each opponent grew from four starts to 7–10 dragons by round 20, kept most workers at length 2–4, and eliminated v4 with 19–46 living dragons. Full-split v5 reproduced the economy but lost to Mizuki at round 500: 55 dragons and 131 total length versus 21 and 47, because longest dragon was 3–5. This directly falsified symmetric split-all as a tournament policy.
 
 The adaptive candidate protects one scorer only on maps at least 32×32. Full local league, eight maps and both colours per pairing:
