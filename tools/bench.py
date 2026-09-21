@@ -35,6 +35,8 @@ def main() -> int:
     parser.add_argument("candidate", nargs="?")
     parser.add_argument("champion", nargs="?")
     parser.add_argument("--cli", default=str(DEFAULT_CLI))
+    parser.add_argument("--games-per-map", type=int, default=2)
+    parser.add_argument("--map", default="*.map")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -42,35 +44,39 @@ def main() -> int:
         return 0
     if not args.candidate or not args.champion:
         parser.error("candidate and champion are required")
+    if args.games_per_map < 2 or args.games_per_map % 2:
+        parser.error("--games-per-map must be a positive even number")
 
     writer = csv.writer(sys.stdout)
-    writer.writerow(["map", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"])
-    for map_path in sorted((ROOT / "bots/maps").glob("*.map")):
-        for side in "AB":
-            bots = [args.candidate, args.champion] if side == "A" else [args.champion, args.candidate]
-            run = subprocess.run(
-                [args.cli, "run", "--no-replay", "--no-debug", str(map_path), *bots],
-                cwd=ROOT,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-            )
-            if run.returncode:
-                print(run.stdout, file=sys.stderr)
-                return run.returncode
-            result, rounds, deaths = parse(run.stdout, side)
-            writer.writerow([
-                map_path.stem,
-                side,
-                result,
-                rounds,
-                deaths["hit itself"],
-                deaths["hit another dragon"],
-                deaths["lost a head-to-head"],
-                deaths["hit a wall"],
-                deaths["no valid action"],
-            ])
-            sys.stdout.flush()
+    writer.writerow(["map", "game", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"])
+    for map_path in sorted((ROOT / "bots/maps").glob(args.map)):
+        for game in range(1, args.games_per_map // 2 + 1):
+            for side in "AB":
+                bots = [args.candidate, args.champion] if side == "A" else [args.champion, args.candidate]
+                run = subprocess.run(
+                    [args.cli, "run", "--no-replay", "--no-debug", str(map_path), *bots],
+                    cwd=ROOT,
+                    text=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                )
+                if run.returncode:
+                    print(run.stdout, file=sys.stderr)
+                    return run.returncode
+                result, rounds, deaths = parse(run.stdout, side)
+                writer.writerow([
+                    map_path.stem,
+                    game,
+                    side,
+                    result,
+                    rounds,
+                    deaths["hit itself"],
+                    deaths["hit another dragon"],
+                    deaths["lost a head-to-head"],
+                    deaths["hit a wall"],
+                    deaths["no valid action"],
+                ])
+                sys.stdout.flush()
     return 0
 
 
