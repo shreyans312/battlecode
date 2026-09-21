@@ -2,7 +2,7 @@
 
 ## Current stable theory
 
-Preserve at least one dragon; then protect and grow one scorer. Foragers/splits are only useful if their additional collection can be converted into a higher final maximum without making elimination materially likelier. Local navigation and trap avoidance are the immediate bottleneck: the first baseline died mostly to itself before round 500.
+Preserve at least one dragon; then protect and grow one scorer. On maps at least 32×32, IDs 0/1 are protected scorers while other dragons split at size four. Smaller maps keep full split pressure because local cross-play shows elimination dominates there. This threshold is empirical, not a documented mechanic, and must be retested on withheld maps.
 
 ## Baseline v0 - 2026-09-21
 
@@ -25,13 +25,39 @@ Checks: compiled with `-std=c++20 -O2`; collision/sprint/split/score self-check 
 
 Root cause: the bot chooses resource targets without checking whether the first move leaves enough future reachable space. Final self-collision is the symptom; entering a pocket or closing a coil is the earlier decision.
 
+## Split and scorer experiments - 2026-09-21
+
+Public Default-map replays against the live top five showed the same mechanism: each opponent grew from four starts to 7–10 dragons by round 20, kept most workers at length 2–4, and eliminated v4 with 19–46 living dragons. Full-split v5 reproduced the economy but lost to Mizuki at round 500: 55 dragons and 131 total length versus 21 and 47, because longest dragon was 3–5. This directly falsified symmetric split-all as a tournament policy.
+
+The adaptive candidate protects one scorer only on maps at least 32×32. Full local league, eight maps and both colours per pairing:
+
+| Candidate versus | W | D | L |
+| --- | ---: | ---: | ---: |
+| starter | 15 | 0 | 1 |
+| stable v0 | 16 | 0 | 0 |
+| space-gate v4 | 14 | 0 | 2 |
+| split-all v5 | 10 | 0 | 6 |
+
+Overall: 55–0–9. Per-map against the four-opponent portfolio: Big Empty 8–0; Colosseum, Arena, Default Small, Schooltime, and Trophy 7–1; Default and Queen of Spades 6–2. No crash or no-valid-action failure occurred. The model is active on the official server as v7 `adaptive-scorer-v1`.
+
 ## Next five experiments by information/hour
 
-1. **Local safe-space gate.** Candidate rejects moves whose visible flood-fill is smaller than a conservative function of current length. Accept if elimination/self-deaths fall without losing a majority of lexicographic outcomes versus v0 across both colours.
-2. **Target timing.** Compare lowest-countdown targeting with minimizing `max(arrival_distance, countdown)` and with visible-pearl-only roaming. Accept on pearl/length gain without survival regression.
-3. **Enemy-head risk.** Penalize tiles a higher-ID enemy head can enter after us; separately test aggression when behind. Accept on fewer head-to-head/other-body deaths and cross-play gain.
-4. **Bounded emergency split.** Allow only original dragons, at most once, when no safe move exists; compare survival benefit against longest-length loss. Kill if it creates congestion or does not prevent elimination.
-5. **Portal memory.** Record paired portal edges after observing both and permit only exits known clear/reachable. Accept on portal maps; require no regression on non-portal maps.
+1. **Scorer reliability.** Diagnose the two Default/Queen losses and improve scorer survival without changing worker policy.
+2. **Congestion sacrifice.** On Colosseum/Arena only, let a short worker contest a choke when death can block a head or create immediately harvestable pearls. Promote only on higher elimination rate with no scorer-survival regression.
+3. **Split threshold calibration.** Test the 32×32 gate on generated maps near the boundary; kill it if topology predicts better than area.
+4. **Target timing.** Compare lowest countdown with minimizing `max(arrival_distance, countdown)` and visible-pearl-only roaming.
+5. **Portal memory.** Record paired portal edges and permit only exits known clear/reachable; require no non-portal regression.
+
+## Novel hypothesis: sacrificial congestion worker
+
+- **Mechanism:** a length-2/3 non-scorer deliberately claims a choke or head-to-head square, accepting death only when it blocks an enemy route or leaves pearls reachable by a following ally.
+- **Required assumptions:** the choke is locally visible; the worker is expendable; a friendly follower or enemy collision makes the death productive.
+- **Minimal implementation:** one extra local action score on Colosseum/Arena, never enabled for the scorer.
+- **Predicted advantage:** faster elimination and territorial denial on congested maps.
+- **Natural counter:** the enemy waits or reroutes, leaving us down a worker.
+- **Experiment:** both colours versus split-all and adaptive on the two small maps, with replay inspection of every intentional death.
+- **Promotion threshold:** at least +3 games across the eight targeted colour/opponent games and no new scorer death.
+- **Kill criterion:** neutral/negative match gain, unrecovered pearls, or any activation outside a verified choke.
 
 ## Research matrix
 
