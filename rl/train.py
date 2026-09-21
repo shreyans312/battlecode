@@ -50,6 +50,10 @@ class QLearner:
                 self.table[state][step["action"]] += alpha * (step["reward"] + gamma * future - old)
         self.episode += 1
 
+    def pretrain(self, demonstrations):
+        for obs, action in demonstrations:
+            self.table[q_state(obs)][action] += 1.0
+
     def save(self, path):
         path.write_text(json.dumps({"algorithm": "q", "table": dict(self.table)}, separators=(",", ":")))
 
@@ -113,6 +117,10 @@ class DQNLearner:
         self.episode += 1
         if self.episode % 5 == 0:
             self.target.load_state_dict(self.model.state_dict())
+
+    def pretrain(self, demonstrations):
+        supervised(self.model, self.optimizer, demonstrations)
+        self.target.load_state_dict(self.model.state_dict())
 
     def save(self, path):
         save_dense(path, "dqn", self.model.net[0], self.model.net[2])
@@ -182,6 +190,9 @@ class PPOLearner:
             self.optimizer.step()
         self.episode += 1
 
+    def pretrain(self, demonstrations):
+        supervised(self.model, self.optimizer, demonstrations)
+
     def save(self, path):
         save_dense(path, "ppo", self.model.body, self.model.actor)
 
@@ -190,6 +201,40 @@ def save_dense(path, algorithm, first, second):
     def layer(module):
         return {"weight": module.weight.detach().tolist(), "bias": module.bias.detach().tolist()}
     path.write_text(json.dumps({"algorithm": algorithm, "layers": [layer(first), layer(second)]}, separators=(",", ":")))
+
+
+def supervised(model, optimizer, demonstrations):
+    rng = random.Random(7)
+    for _ in range(8):
+        rng.shuffle(demonstrations)
+        for start in range(0, len(demonstrations), 128):
+            batch = demonstrations[start:start + 128]
+            states = torch.tensor([features(obs) for obs, _ in batch], dtype=torch.float32)
+            targets = torch.tensor([action for _, action in batch])
+            output = model(states)
+            logits = output[0] if isinstance(output, tuple) else output
+            loss = nn.functional.cross_entropy(logits, targets)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+
+
+def decoded_action(obs, reply):
+    action_line = next((line for line in reply.decode(errors="replace").splitlines()
+                        if line.startswith("MOVE ") or line.startswith("SPLIT ")), "")
+    if action_line.startswith("SPLIT "):
+        return 4 if action_mask(obs)[4] else None
+    if not action_line.startswith("MOVE "):
+        return None
+    path = action_line.split()[1]
+    facing = obs.facing
+    left = "WNES"["NESW".index(facing)]
+    right = "ESWN"["NESW".index(facing)]
+    back = "SWNE"["NESW".index(facing)]
+    lookup = {facing: 0, left: 1, right: 2, back: 3,
+              facing + facing: 5, facing + left: 6, facing + right: 7}
+    action = lookup.get(path)
+    return action if action is not None and action_mask(obs)[action] else None
 
 
 class Episode:
@@ -259,9 +304,37 @@ class Arena:
         episode.finish(result)
         return result
 
+    def demonstrate(self, map_path, limit):
+        bots, teams, rows = {}, {}, []
 
-def train_and_evaluate(kind, episodes, seed, output):
+        def spawn(dragon_id, init):
+            team = next(line.split()[1] for line in init.decode().splitlines() if line.startswith("TEAM"))
+            teams[dragon_id] = team
+            bots[dragon_id] = Bot(self.pool, init=init, name=str(dragon_id))
+
+        def reply(dragon_id, block):
+            if len(rows) >= limit:
+                return b""  # ponytail: end the teaching match once the sample budget is full
+            response = bots[dragon_id].ask(block)
+            obs = parse_block(block.decode(), teams[dragon_id])
+            action = decoded_action(obs, response)
+            if action is not None: rows.append((obs, action))
+            return response
+
+        def death(dragon_id, _round, _reason):
+            bot = bots.pop(dragon_id, None)
+            if bot: bot.stop()
+
+        try:
+            EngineModule().run(map_path.read_bytes(), reply, death, spawn, debug=0)
+        finally:
+            for bot in bots.values(): bot.stop()
+        return rows
+
+
+def train_and_evaluate(kind, episodes, seed, output, demonstrations):
     learner = {"q": QLearner, "dqn": DQNLearner, "ppo": PPOLearner}[kind](seed)
+    learner.pretrain(demonstrations)
     maps = sorted((ROOT / "bots/maps").glob("*.map"))
     arena = Arena(ROOT / "bots/champion")
     try:
@@ -291,12 +364,23 @@ def main():
     parser.add_argument("--algorithm", choices=("q", "dqn", "ppo", "all"), default="all")
     parser.add_argument("--episodes", type=int, default=32)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--demos-per-map", type=int, default=500)
     args = parser.parse_args()
     if args.episodes < 1: parser.error("--episodes must be positive")
     output = ROOT / "rl/models"
     output.mkdir(parents=True, exist_ok=True)
     kinds = ("q", "dqn", "ppo") if args.algorithm == "all" else (args.algorithm,)
-    results = [train_and_evaluate(kind, args.episodes, args.seed, output) for kind in kinds]
+    maps = sorted((ROOT / "bots/maps").glob("*.map"))
+    teacher = Arena(ROOT / "bots/champion")
+    try:
+        demonstrations = []
+        for map_path in maps:
+            rows = teacher.demonstrate(map_path, args.demos_per_map)
+            demonstrations.extend(rows)
+            print(f"demo {map_path.stem} samples={len(rows)}", flush=True)
+    finally:
+        teacher.close()
+    results = [train_and_evaluate(kind, args.episodes, args.seed, output, demonstrations) for kind in kinds]
     best = max(results, key=lambda row: (row["wins"] - row["losses"], row["wins"], -row["losses"]))
     shutil.copyfile(ROOT / best["model"], ROOT / "bots/rl/model.json")
     (ROOT / "rl/results.json").write_text(json.dumps({"seed": args.seed, "results": results, "selected": best}, indent=2))
