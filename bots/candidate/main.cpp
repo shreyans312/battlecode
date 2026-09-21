@@ -31,6 +31,11 @@ constexpr bool can_split(int length, int child_size, int units, int unit_limit)
     return child_size >= 2 && length - child_size >= 2 && units < unit_limit;
 }
 
+constexpr bool protect_scorer(int id, int width, int height)
+{
+    return id < 2 && width * height >= 32 * 32;
+}
+
 bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     auto const* here = ct.get_tile(ct.get_position());
@@ -149,6 +154,9 @@ int main()
     static_assert(bot::can_split(6, 2, 1, 64));
     static_assert(!bot::can_split(3, 2, 1, 64));
     static_assert(!bot::can_split(6, 2, 64, 64));
+    static_assert(bot::protect_scorer(0, 32, 32));
+    static_assert(!bot::protect_scorer(2, 32, 32));
+    static_assert(!bot::protect_scorer(0, 16, 16));
 
     unswbc::Game game(10, 10, 64);
     unswbc::game = &game;
@@ -168,7 +176,8 @@ int main()
 {
     auto [ct, game] = unswbc::init();
     while (unswbc::update(ct, game)) {
-        if (ct.can_split(2)) {
+        auto const [width, height] = game.get_map_size();
+        if (!bot::protect_scorer(ct.get_id(), width, height) && ct.can_split(2)) {
             ct.do_split(2);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");
