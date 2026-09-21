@@ -95,6 +95,21 @@ struct PortalScout {
     }
 };
 
+struct Exploration {
+    std::array<int, 64 * 64> last_visit{};
+    int until = 0;
+
+    bool update(unswbc::Controller const& ct, int round, bool stalled_worker)
+    {
+        auto p = ct.get_position();
+        int& last = last_visit[p.y * 64 + p.x];
+        if (!stalled_worker) until = 0;
+        else if (last > 0 && round - last <= 12) until = round + 6;
+        last = round;
+        return stalled_worker && round <= until;
+    }
+};
+
 bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     auto const* here = ct.get_tile(ct.get_position());
@@ -152,7 +167,8 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
     return {facing, facing.get_left(), facing.get_right(), facing.get_opposite()};
 }
 
-unswbc::Direction choose_move(unswbc::Controller const& ct)
+unswbc::Direction choose_move(unswbc::Controller const& ct,
+    std::array<int, 64 * 64> const* last_visit = nullptr)
 {
     struct Node {
         unswbc::Position position;
@@ -181,6 +197,8 @@ unswbc::Direction choose_move(unswbc::Controller const& ct)
     bool have_fallback = false;
     int best_countdown = std::numeric_limits<int>::max();
     int best_distance = std::numeric_limits<int>::max();
+    int oldest_visit = std::numeric_limits<int>::max();
+    std::optional<unswbc::Direction> explore_move;
 
     while (!queue.empty()) {
         auto const current = queue.front();
@@ -193,6 +211,13 @@ unswbc::Direction choose_move(unswbc::Controller const& ct)
             have_fallback = true;
         }
         if (tile->has_pearl()) return current.first;
+        if (last_visit) {
+            int const visited = (*last_visit)[current.position.y * 64 + current.position.x];
+            if (visited < oldest_visit) {
+                oldest_visit = visited;
+                explore_move = current.first;
+            }
+        }
         if (tile->get_pearl_time() >= 0
             && std::pair(tile->get_pearl_time(), current.distance) < std::pair(best_countdown, best_distance)) {
             best_countdown = tile->get_pearl_time();
@@ -209,6 +234,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct)
         }
     }
 
+    if (explore_move) return *explore_move;
     if (have_fallback) return fallback;
 
     // ponytail: unknown portal exits are tried only instead of a certain collision;
@@ -306,16 +332,29 @@ int main()
     game.width = game.height = 32;
     game.round_num = 100;
     assert(!scout.choose(controller, game, 0)); // Initial scorer is protected.
+    controller.vision = unswbc::Vision({here, north, unswbc::Tile({6, 5})});
+    bot::Exploration exploration;
+    assert(!exploration.update(controller, 1, true));
+    assert(exploration.update(controller, 9, true));
+    assert(!exploration.update(controller, 10, false));
+    assert(bot::choose_move(controller) == unswbc::Direction::NORTH);
+    exploration.last_visit[4 * 64 + 5] = 8;
+    assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::EAST);
+    controller.vision.get_tile({5, 4})->pearl = true;
+    assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::NORTH);
 }
 #else
 int main()
 {
     auto [ct, game] = unswbc::init();
     bot::PortalScout scout;
+    bot::Exploration exploration;
     while (unswbc::update(ct, game)) {
         scout.observe(ct, game.get_round_num());
         auto const [width, height] = game.get_map_size();
         bool const scorer = bot::protect_scorer(ct.get_id(), width, height);
+        bool const explore = exploration.update(ct, game.get_round_num(),
+            !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
         if (attack) {
             ct.make_move(*attack);
@@ -337,11 +376,12 @@ int main()
                 unswbc::end_turn();
                 continue;
             }
-            auto const move = bot::choose_move(ct);
+            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr);
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
-            ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value));
+            ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value)
+                + (explore ? " explore" : ""));
 #endif
         }
         unswbc::end_turn();
