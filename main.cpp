@@ -110,15 +110,16 @@ unswbc::Position choose_target(unswbc::Controller const& ct)
 
 unswbc::Direction choose_move(
     unswbc::Controller const& ct, unswbc::Game const& game,
-    std::unordered_map<unswbc::Position, int, unswbc::PositionHash> const& visits)
+    std::unordered_map<unswbc::Position, int, unswbc::PositionHash> const& visits,
+    bool spread)
 {
     auto const target = choose_target(ct);
     auto const facing = ct.get_dir();
-    std::array const directions{facing, facing.get_left(), facing.get_right()};
+    std::array const directions = !spread || ct.get_id() % 2
+        ? std::array{facing, facing.get_left(), facing.get_right()}
+        : std::array{facing, facing.get_right(), facing.get_left()};
     auto best = facing;
-    std::array best_score{-1, std::numeric_limits<int>::min(), -1, -1,
-                          -1, std::numeric_limits<int>::min(),
-                          std::numeric_limits<int>::min()};
+    std::array<int, 7> best_score{};
     bool found = false;
 
     for (auto const direction : directions) {
@@ -155,19 +156,21 @@ int main()
     auto [ct, game] = unswbc::init();
     std::unordered_map<unswbc::Position, int, unswbc::PositionHash> visits;
     int const area = game.width * game.height;
-    // ponytail: map area is a coarse pearl-density proxy; replace when more ladder replays disagree.
-    int const split_length = area >= 900 && area <= 1500 ? 18 : 12;
+    bool const aggressive = area == 256 && ct.get_length() != 3 && game.round_num < 50;
 
     while (unswbc::update(ct, game)) {
         visits[ct.get_position()]++;
-        if (!has_safe_step(ct) && ct.can_split(2))
+        if (aggressive && ct.get_length() >= 4 && ct.can_split(2))
             ct.do_split(2);
-        else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= split_length
+        else if (!has_safe_step(ct) && ct.can_split(2))
+            ct.do_split(2);
+        else if (!aggressive && (ct.get_id() > 1 || ct.get_unit_count() == 1)
+                 && ct.get_length() >= (area >= 900 && area <= 1500 ? 18 : 12)
                  && ct.get_unit_count() < std::min(24, std::max(8, area / 96))
                  && ct.can_split(2))
             ct.do_split(2);
         else
-            ct.make_move(choose_move(ct, game, visits));
+            ct.make_move(choose_move(ct, game, visits, aggressive));
         unswbc::end_turn();
     }
 }
