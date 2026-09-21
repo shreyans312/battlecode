@@ -160,7 +160,7 @@ int main()
 
     while (unswbc::update(ct, game)) {
         visits[ct.get_position()]++;
-        if (!has_safe_step(ct) && ct.get_unit_count() == 1 && ct.can_split(2))
+        if (!has_safe_step(ct) && ct.can_split(2))
             ct.do_split(2);
         else if ((ct.get_id() > 1 || ct.get_unit_count() == 1) && ct.get_length() >= split_length
                  && ct.get_unit_count() < std::min(24, std::max(8, area / 96))

@@ -10,7 +10,7 @@ The starter follows visible pearls and countdowns while prioritising survival:
 - avoids contested head-adjacent tiles and repeatedly visited loops;
 - treats unseen portal exits as a last resort;
 - keeps one long anchor dragon while other dragons split into bounded map coverage;
-- uses a minimum-size emergency split when the team's last dragon is trapped.
+- uses a minimum-size emergency split whenever a dragon is trapped.
 
 Run the full bundled-map self-play check from the repository's parent directory:
 
