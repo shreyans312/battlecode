@@ -31,3 +31,15 @@ The v15 replication with four games per map was 18-14 and reproduced each result
 ## Promotion rule
 
 Promote only if an official unranked test against a stronger live opponent does not reproduce v15's collector-collapse pattern. Restore v14 immediately for crashes or elimination caused by malformed actions; retain v15 and v14 as rollback opponents.
+
+## Official validation and rejection
+
+Submission 2359 was tested unranked against 1571-rated Blub Blub Blub on every active public map and lost 1-6. It lost Schooltime 52-315, Big Empty 311-459, Queen Of Spades 0-70, Default 0-175, Default Small 0-94, and Trophy 0-159. It won the new, unseen 32x16 Devil map 143-0 by elimination.
+
+The exchange mechanism changed the intended metric but did not close the economy gap. On Schooltime, friendly head-to-head deaths fell from v15's 338 to 216, while the opponent finished with 64 dragons / longest 24 / total 315 against 18 / 8 / 52. On Default, v16 survived until round 404 and split 46 times versus v15's round 348 and 26 splits, but the opponent split 199 times and eliminated it. V14 was restored as active immediately after this negative result.
+
+**REJECT promotion.** Keep the branch as an exploiter and unknown-map result, not the champion. The next experiment must target the pearl-to-reproduction deficit without undoing the combat gain.
+
+### Rejected sprint follow-up
+
+The existing `greedy_sprint` prototype can never sprint: it requires `steps <= pearls`, while sprint cost is `steps - 1`, and its search stops at the first pearl. A corrected four-step pearl-paid sprint was tested in three placements against v16: before splitting (0-16), for scorers or all workers at the unit cap (6-10), and for inferred scorers only (7-9). All were deleted. Net-zero length is not net-zero opportunity cost when it delays splitting, and v15's inferred scorer role is not rare enough to make the last gate selective.
