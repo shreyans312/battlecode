@@ -106,6 +106,11 @@ Overall: 55–0–9. Per-map against the four-opponent portfolio: Big Empty 8–
 
 Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org/abs/1711.00832), [population-based training](https://arxiv.org/abs/1711.09846), [MAP-Elites](https://arxiv.org/abs/1504.04909), and [population-based multi-agent training on randomized environments](https://arxiv.org/abs/1807.01281). Battlecode-specific workflow evidence comes from the [2025 winner postmortem](https://battlecode.org/assets/files/postmortem-2025-just-woke-up.pdf), [2026 runner-up postmortem](https://battlecode.org/assets/files/postmortem-2026-generalized-strokes-theorem.pdf), and [XSquare's guide](https://battlecode.org/assets/files/battlecode-guide-xsquare.pdf): start simple, A/B every map and colour, inspect replays, copy only understood mechanisms, keep changes isolated, and prefer robust primitives over exotic optimization.
 
+## MIT winner mechanism experiments - 2026-09-23
+
+- **V18 all-action micro — rejected.** Copied the 2025 winner's fuzzy-move scoring. It tied v17 8-8, then scored 42-22 against v16/v15/v13/hybrid versus v17's 46-18. This duplicated `choose_move`'s existing first-step flood-fill and perturbed good routes.
+- **V19 persistent exploration waypoint — candidate.** Copied the winner's persistent semi-random exploration target, adapted to a torus as a deterministic opposite-map waypoint. It activates only after a local revisit and only on maps at least 25x25. V19 beat v17 10-6 and scored 47-17 against v16/v15/v13/hybrid versus v17's 46-18. No crash or no-valid-action death occurred. Official top-team testing remains required.
+
 ## Human parallel tasks
 
 - Watch one representative loss per map and record the earliest move that reduced escape space, not the final collision.

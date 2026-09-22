@@ -346,15 +346,32 @@ struct PortalScout {
 
 struct Exploration {
     std::array<int, 64 * 64> last_visit{};
+    std::optional<unswbc::Position> waypoint;
     int until = 0;
 
     bool update(unswbc::Controller const& ct, int round, bool stalled_worker)
     {
         auto p = ct.get_position();
         int& last = last_visit[p.y * 64 + p.x];
-        if (!stalled_worker) until = 0;
-        else if (last > 0 && round - last <= 12) until = round + 6;
+        if (!stalled_worker) {
+            until = 0;
+            waypoint.reset();
+        } else if (last > 0 && round - last <= 12) {
+            auto const [width, height] = unswbc::game->get_map_size();
+            until = round + 6;
+            waypoint.reset();
+            if (width * height >= 25 * 25) {
+                // ponytail: one opposite-map waypoint is enough to break local loops;
+                // add global frontier memory only if withheld maps expose repeat coverage.
+                until = round + 16;
+                auto const hash = portal_roll(ct.get_id(), round / 8);
+                waypoint = unswbc::Position{
+                    (p.x + width / 2 + int(hash % 3) - 1 + width) % width,
+                    (p.y + height / 2 + int((hash >> 2) % 3) - 1 + height) % height};
+            }
+        }
         last = round;
+        if (round > until) waypoint.reset();
         return stalled_worker && round <= until;
     }
 };
@@ -806,11 +823,15 @@ int main()
     game.width = game.height = 32;
     game.round_num = 100;
     assert(!scout.choose(controller, game, 0)); // Initial scorer is protected.
+    game.width = game.height = 16;
     controller.vision = unswbc::Vision({here, north, unswbc::Tile({6, 5})});
     bot::Exploration exploration;
     assert(!exploration.update(controller, 1, true));
     assert(exploration.update(controller, 9, true));
+    assert(!exploration.waypoint); // Small maps retain local least-visited routing.
     assert(!exploration.update(controller, 10, false));
+    game.width = game.height = 25;
+    assert(exploration.update(controller, 11, true) && exploration.waypoint);
     assert(bot::choose_move(controller) == unswbc::Direction::NORTH);
     exploration.last_visit[4 * 64 + 5] = 8;
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::EAST);
@@ -880,7 +901,7 @@ int main()
         // frontier memory by default. Retain Schooltime's verified maze router
         // and Big Empty's deconflicted sweep, the one route that beat online
         // allocation in both colours.
-        auto const target = map == bot::MapKind::SCHOOLTIME || map == bot::MapKind::BIG_EMPTY
+        auto target = map == bot::MapKind::SCHOOLTIME || map == bot::MapKind::BIG_EMPTY
             ? bot::strategic_target(map, ct, game) : std::nullopt;
         // A large child born after expansion starts with fresh memory but can
         // infer its scorer role from that first state. v15 detected this role
@@ -888,6 +909,7 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
+        if (explore) target = exploration.waypoint;
         auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
         auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
