@@ -14,6 +14,13 @@ cross-play: v19 2-0; v16, hybrid and split-all 2-0 each; v17 and v15 1-1 each.
 Portfolio total is 10-2 versus v17's 9-3 on the same opponents.  Promotion
 requires an online Default rematch against Candiru; v17 remains active meanwhile.
 
+Online Default 56048 still lost, 34-127, but corrected the extinction failure:
+v26 finished with 13 dragons versus v23's one.  At round 200, head-to-head deaths
+improved from 19-3 to 8-6 and population from 20-40 to 29-40.  The next root
+cause is endgame conversion: Candiru stopped splitting entirely after round 400
+(169 total splits) and grew longest 4 to 18; v26 kept splitting 105 to 124 and
+its longest fell 6 to 5.  v17 was restored immediately after the controlled game.
+
 ## Elimination-focused rewrite - 2026-09-21
 
 Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:
