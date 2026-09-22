@@ -278,7 +278,8 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
 unswbc::Direction choose_move(unswbc::Controller const& ct,
     std::array<int, 64 * 64> const* last_visit = nullptr,
     std::optional<unswbc::Position> claim = std::nullopt,
-    std::optional<unswbc::Position>* chosen_pearl = nullptr)
+    std::optional<unswbc::Position>* chosen_pearl = nullptr,
+    bool yield_to_friend = true)
 {
     if (chosen_pearl) chosen_pearl->reset();
     struct Node {
@@ -328,7 +329,8 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
             bool friend_is_closer = false;
             for (auto const& seen_tile : ct.get_tiles()) {
                 auto const* friend_head = seen_tile.get_dragon();
-                if (friend_head && friend_head->is_head() && friend_head->get_team() == ct.get_team()
+                if (yield_to_friend && friend_head && friend_head->is_head()
+                    && friend_head->get_team() == ct.get_team()
                     && friend_head->get_id() != ct.get_id()
                     && grid_distance(seen_tile.position, current.position) < current.distance) {
                     friend_is_closer = true;
@@ -493,6 +495,15 @@ int main()
     controller.vision.get_tile({5, 4})->pearl = true;
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::NORTH);
 
+    controller.vision = unswbc::Vision({here,
+        unswbc::Tile({5, 4}), unswbc::Tile({5, 3}, std::nullopt, 0, true),
+        unswbc::Tile({6, 5}), unswbc::Tile({7, 5}, std::nullopt, 0, true),
+        unswbc::Tile({6, 3}, unswbc::DragonPart({6, 3}, 2, unswbc::Team::A,
+            unswbc::Direction::NORTH, true))});
+    assert(bot::choose_move(controller) == unswbc::Direction::EAST);
+    assert(bot::choose_move(controller, nullptr, std::nullopt, nullptr, false)
+        == unswbc::Direction::NORTH); // The protected scorer keeps first choice.
+
     game.round_num = 100;
     controller.vision = unswbc::Vision({here,
         unswbc::Tile({5, 4}, std::nullopt, 0, true),
@@ -565,7 +576,7 @@ int main()
             }
             std::optional<unswbc::Position> chosen_pearl;
             auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
-                claim.target, &chosen_pearl);
+                claim.target, &chosen_pearl, !scorer);
             ct.make_move(move);
             if (chosen_pearl && ct.get_unit_count() > 1)
                 ct.send_sonar(bot::claim_message(*chosen_pearl, game.get_round_num(), ct.get_id(), ct.get_team()));
