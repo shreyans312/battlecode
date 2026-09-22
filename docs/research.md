@@ -14,6 +14,13 @@ The broader threshold was rejected after losing a Colosseum game to v15.  This
 map-local change is the promotion candidate because every other map follows the
 exact v17 code path.
 
+Online result: **REJECTED**.  Server v19 went 1-6 against Candiru.  On Default
+55865, the teams were close at round 100 (17-19 dragons), but by round 200 our
+head-to-head deaths led 19-3 and population trailed 20-40.  Final state was one
+length-three dragon versus 26 dragons with longest 15; split totals were 109-198.
+The 24-dragon gate still allowed an attack burst followed by unrecoverable
+attrition.  Active submission was immediately rolled back to v17.
+
 ## Elimination-focused rewrite - 2026-09-21
 
 Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:
