@@ -13,6 +13,13 @@ Default cross-play: v17 2-0; v15, v16, hybrid and split-all 2-0 each; v19 1-1.
 Portfolio total is 11-1, versus v26's 10-2 and stable v17's 9-3.  This isolated
 endgame hedge is the v27 online candidate; v17 remains the active stable bot.
 
+Online Default 56143 narrowed Candiru's result from 127-34 to 96-67.  v27 had
+more living dragons at round 500 (17-13) and lost only the primary tiebreak,
+longest 12-14.  From round 400 to 500 our frozen subset grew longest 3 to 12
+while total splits rose only 113 to 128.  This validates partial endgame
+freezing; the next isolated parameter test starts the same one-third freeze at
+round 380 to seek the missing two scorer segments.
+
 ## v26 hedged scorer timing - 2026-09-23
 
 Candiru replay 55865 revealed an economy-to-scoring phase change: its longest
