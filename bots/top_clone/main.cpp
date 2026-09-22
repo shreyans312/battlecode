@@ -47,7 +47,7 @@ enum class MapKind { ARENA, BIG_EMPTY, COLOSSEUM, DEFAULT_SMALL, DEFAULT_MAP,
 
 constexpr bool freeze_splits(MapKind map, int round, int id)
 {
-    return map == MapKind::DEFAULT_MAP && round >= 400 && id % 3 == 0;
+    return map == MapKind::DEFAULT_MAP && round >= 380 && id % 3 == 0;
 }
 
 MapKind map_kind(unswbc::Controller const& ct, unswbc::Game const& game)
@@ -726,9 +726,9 @@ int main()
     static_assert(bot::scorer_stride(349, 55) == 10);
     static_assert(bot::scorer_stride(350, 1) == 5);
     static_assert(bot::scorer_stride(1, 56) == 5);
-    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 399, 2));
-    static_assert(bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 400, 3));
-    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 400, 2));
+    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 379, 3));
+    static_assert(bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 380, 3));
+    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 380, 2));
     static_assert(!bot::freeze_splits(bot::MapKind::QUEEN, 500, 3));
     static_assert(!bot::packed_edge(bot::school_h, 0));
     static_assert(bot::packed_edge(bot::school_v, 0));

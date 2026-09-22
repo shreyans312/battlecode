@@ -1,5 +1,13 @@
 # Strategy and experiment ledger
 
+## v28 earlier one-third freeze - 2026-09-23
+
+v27 lost online Default 56143 only on longest dragon, 12-14, despite leading
+living dragons 17-13.  v28 moves the same one-third voluntary split freeze from
+round 400 to 380 to buy twenty growth turns; all other policy is unchanged.
+The complete Default portfolio remains 11-1: v17, v15, v16, hybrid and split-all
+2-0 each, v19 1-1.  Promotion requires improving the Candiru online tiebreak.
+
 ## v27 one-third endgame freeze - 2026-09-23
 
 Candiru stopped splitting after round 400 in match 56048 and grew its longest
