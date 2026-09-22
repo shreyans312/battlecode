@@ -144,22 +144,6 @@ struct Exploration {
     }
 };
 
-int grid_distance(unswbc::Position a, unswbc::Position b)
-{
-    auto const [width, height] = unswbc::game->get_map_size();
-    int const dx = std::abs(a.x - b.x);
-    int const dy = std::abs(a.y - b.y);
-    return std::min(dx, width - dx) + std::min(dy, height - dy);
-}
-
-bool vision_edge(unswbc::Position centre, unswbc::Position p)
-{
-    auto const [width, height] = unswbc::game->get_map_size();
-    int const dx = std::abs(centre.x - p.x);
-    int const dy = std::abs(centre.y - p.y);
-    return std::min(dx, width - dx) >= 3 || std::min(dy, height - dy) >= 3;
-}
-
 bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     auto const* here = ct.get_tile(ct.get_position());
@@ -167,8 +151,6 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
     auto const* ahead = ct.get_tile(ct.get_position().add_dir(direction));
     return ahead && !ahead->get_dragon();
 }
-
-std::array<unswbc::Direction, 4> directions(unswbc::Direction facing);
 
 std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
 {
@@ -187,62 +169,6 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
             if (part && part->get_id() == enemy->get_id()) ++visible_length;
         }
         if (visible_length >= ct.get_length()) return direction;
-    }
-    return std::nullopt;
-}
-
-struct Region {
-    int size = 0;
-    bool reaches_vision_edge = false;
-};
-
-Region visible_region(unswbc::Controller const& ct, unswbc::Position start,
-    std::optional<unswbc::Position> blocked = std::nullopt)
-{
-    std::queue<unswbc::Position> queue;
-    std::unordered_set<unswbc::Position, unswbc::PositionHash> seen{start};
-    queue.push(start);
-    Region result;
-    while (!queue.empty()) {
-        auto const position = queue.front();
-        queue.pop();
-        auto const* tile = ct.get_tile(position);
-        if (!tile) continue;
-        ++result.size;
-        result.reaches_vision_edge |= vision_edge(ct.get_position(), position);
-        for (auto direction : unswbc::Direction::get_direction_list()) {
-            if (!tile->get_edge(direction).is_passable() || tile->get_edge(direction).is_portal()) continue;
-            auto const next = position.add_dir(direction);
-            auto const* next_tile = ct.get_tile(next);
-            if (!next_tile || next == blocked || !seen.insert(next).second) continue;
-            auto const* part = next_tile->get_dragon();
-            if (part && next != start) continue;
-            queue.push(next);
-        }
-    }
-    return result;
-}
-
-std::optional<unswbc::Direction> choke_trap(unswbc::Controller const& ct)
-{
-    if (ct.get_length() > 3 || ct.get_unit_count() <= 1) return std::nullopt;
-    for (auto const& tile : ct.get_tiles()) {
-        auto const* enemy = tile.get_dragon();
-        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) continue;
-        int visible_length = 0;
-        for (auto const& seen : ct.get_tiles()) {
-            auto const* part = seen.get_dragon();
-            visible_length += part && part->get_id() == enemy->get_id();
-        }
-        if (visible_length <= ct.get_length()) continue;
-        auto const open = visible_region(ct, tile.position);
-        for (auto direction : directions(ct.get_dir())) {
-            if (!safe_step(ct, direction)) continue;
-            auto const closed = visible_region(ct, tile.position, ct.get_position().add_dir(direction));
-            // A bounded component is a locally verified trap; vision-edge components may have an unseen escape.
-            if (!closed.reaches_vision_edge && closed.size <= 6 && open.size >= closed.size + 4)
-                return direction;
-        }
     }
     return std::nullopt;
 }
@@ -311,8 +237,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
     int oldest_visit = std::numeric_limits<int>::max();
     int explore_distance = 0;
     std::optional<unswbc::Direction> explore_move;
-    std::optional<unswbc::Direction> deferred_pearl_move;
-    std::optional<unswbc::Position> deferred_pearl;
+    std::optional<unswbc::Direction> claimed_move;
 
     while (!queue.empty()) {
         auto const current = queue.front();
@@ -325,24 +250,11 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
             have_fallback = true;
         }
         if (tile->has_pearl()) {
-            bool friend_is_closer = false;
-            for (auto const& seen_tile : ct.get_tiles()) {
-                auto const* friend_head = seen_tile.get_dragon();
-                if (friend_head && friend_head->is_head() && friend_head->get_team() == ct.get_team()
-                    && friend_head->get_id() != ct.get_id()
-                    && grid_distance(seen_tile.position, current.position) < current.distance) {
-                    friend_is_closer = true;
-                    break;
-                }
-            }
-            if ((!claim || current.position != *claim) && !friend_is_closer) {
+            if (!claim || current.position != *claim) {
                 if (chosen_pearl) *chosen_pearl = current.position;
                 return current.first;
             }
-            if (!deferred_pearl_move) {
-                deferred_pearl_move = current.first;
-                deferred_pearl = current.position;
-            }
+            if (!claimed_move) claimed_move = current.first;
         }
         if (last_visit) {
             int const visited = (*last_visit)[current.position.y * 64 + current.position.x];
@@ -368,9 +280,9 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
         }
     }
 
-    if (deferred_pearl_move) {
-        if (chosen_pearl) *chosen_pearl = deferred_pearl;
-        return *deferred_pearl_move;
+    if (claimed_move) {
+        if (chosen_pearl) *chosen_pearl = claim;
+        return *claimed_move;
     }
     if (explore_move) return *explore_move;
     if (have_fallback) return fallback;
@@ -425,18 +337,6 @@ int main()
     controller.unit_count = 2;
     controller.vision.get_tile({5, 4})->dragon_part->team = unswbc::Team::A;
     assert(!bot::worker_attack(controller));
-
-    controller.vision = unswbc::Vision({here,
-        unswbc::Tile({6, 5}),
-        unswbc::Tile({6, 4}, unswbc::DragonPart({6, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
-        unswbc::Tile({5, 4}),
-        unswbc::Tile({6, 3}, unswbc::DragonPart({6, 3}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false)),
-        unswbc::Tile({5, 3}, unswbc::DragonPart({5, 3}, 1, unswbc::Team::B, unswbc::Direction::EAST, false)),
-        unswbc::Tile({7, 5}), unswbc::Tile({7, 6}), unswbc::Tile({6, 6}),
-        unswbc::Tile({6, 7}), unswbc::Tile({5, 7})});
-    controller.length = 2;
-    controller.unit_count = 2;
-    assert(bot::choke_trap(controller) == unswbc::Direction::EAST);
 
     bot::PortalScout scout;
     controller.vision = unswbc::Vision({here, north});
@@ -537,16 +437,10 @@ int main()
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
-        auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
         if (attack) {
             ct.make_move(*attack);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("worker head trade");
-#endif
-        } else if (trap) {
-            ct.make_move(*trap);
-#ifdef BOT_DEBUG
-            ct.set_indicator_string("choke trap");
 #endif
         } else if (!scorer && ct.can_split(2)) {
             ct.do_split(2);
