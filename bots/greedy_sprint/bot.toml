@@ -1,0 +1,4 @@
+# Local experiment; promote by copying the accepted bot into a standalone submission folder.
+[project]
+language = "c++"
+include = [ "*.cpp", "*.hpp" ]
