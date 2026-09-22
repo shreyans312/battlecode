@@ -1,5 +1,19 @@
 # Strategy and experiment ledger
 
+## v26 hedged scorer timing - 2026-09-23
+
+Candiru replay 55865 revealed an economy-to-scoring phase change: its longest
+dragon stayed at four through round 300, then reached 15 while its swarm made
+198 total splits.  v17 starts converting one in five eligible parents into
+scorers from round 100, which froze too much collection bandwidth.  An all-late
+round-350 switch beat v17/v19 but lost both colours to v15/v16, so it was deleted.
+
+v26 creates half as many early scorers (one in ten eligible parent IDs), then
+restores one-in-five creation at round 350 or 56 living dragons.  Default
+cross-play: v19 2-0; v16, hybrid and split-all 2-0 each; v17 and v15 1-1 each.
+Portfolio total is 10-2 versus v17's 9-3 on the same opponents.  Promotion
+requires an online Default rematch against Candiru; v17 remains active meanwhile.
+
 ## Elimination-focused rewrite - 2026-09-21
 
 Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:

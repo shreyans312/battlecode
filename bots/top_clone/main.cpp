@@ -37,6 +37,11 @@ constexpr bool protect_scorer(int id, int width, int height)
     return id < 2 && width * height >= 32 * 32;
 }
 
+constexpr int scorer_stride(int round, int units)
+{
+    return round >= 350 || units >= 56 ? 5 : 10;
+}
+
 enum class MapKind { ARENA, BIG_EMPTY, COLOSSEUM, DEFAULT_SMALL, DEFAULT_MAP,
                      QUEEN, SCHOOLTIME, TROPHY, UNKNOWN };
 
@@ -150,7 +155,7 @@ int strategic_split_size(MapKind map, unswbc::Controller const& ct,
     if (map != MapKind::TROPHY
         && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)) {
         if (scorer_child) return 0;
-        if (ct.get_id() % 5 == 0)
+        if (ct.get_id() % scorer_stride(game.get_round_num(), ct.get_unit_count()) == 0)
             return ct.get_length() >= 6 ? ct.get_length() - 2 : 0;
         return 2;
     }
@@ -712,6 +717,9 @@ int main()
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
+    static_assert(bot::scorer_stride(349, 55) == 10);
+    static_assert(bot::scorer_stride(350, 1) == 5);
+    static_assert(bot::scorer_stride(1, 56) == 5);
     static_assert(!bot::packed_edge(bot::school_h, 0));
     static_assert(bot::packed_edge(bot::school_v, 0));
 
