@@ -1,5 +1,19 @@
 # Strategy and experiment ledger
 
+## v23 health-conditioned risk on Default - 2026-09-23
+
+The live Default loss 55213 was not an economy loss: our scorer led 33-3 at
+round 400, but 49 head-to-head deaths erased the worker screen and the whole
+team died at round 424.  v23 keeps profitable kamikaze attacks while population
+is at least 24, then preserves workers.  Arena remains permanently aggressive;
+all non-Default maps retain v17's threshold of 16.
+
+Four deterministic Default games per opponent (both colours, repeated) gave:
+v17 2-2, v19 2-2 (v17 was 0-2), and 4-0 against v15, v16, hybrid, and split-all.
+The broader threshold was rejected after losing a Colosseum game to v15.  This
+map-local change is the promotion candidate because every other map follows the
+exact v17 code path.
+
 ## Elimination-focused rewrite - 2026-09-21
 
 Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:

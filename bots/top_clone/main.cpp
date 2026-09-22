@@ -40,6 +40,11 @@ constexpr bool protect_scorer(int id, int width, int height)
 enum class MapKind { ARENA, BIG_EMPTY, COLOSSEUM, DEFAULT_SMALL, DEFAULT_MAP,
                      QUEEN, SCHOOLTIME, TROPHY, UNKNOWN };
 
+constexpr bool attack_phase(MapKind map, int units)
+{
+    return map == MapKind::ARENA || units >= (map == MapKind::DEFAULT_MAP ? 24 : 16);
+}
+
 MapKind map_kind(unswbc::Controller const& ct, unswbc::Game const& game)
 {
     auto const [width, height] = game.get_map_size();
@@ -712,6 +717,10 @@ int main()
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
+    static_assert(bot::attack_phase(bot::MapKind::ARENA, 1));
+    static_assert(bot::attack_phase(bot::MapKind::DEFAULT_MAP, 24));
+    static_assert(!bot::attack_phase(bot::MapKind::DEFAULT_MAP, 23));
+    static_assert(bot::attack_phase(bot::MapKind::COLOSSEUM, 16));
     static_assert(!bot::packed_edge(bot::school_h, 0));
     static_assert(bot::packed_edge(bot::school_v, 0));
 
@@ -888,7 +897,7 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
+        auto const attack = bot::attack_phase(map, ct.get_unit_count())
             ? bot::worker_attack(ct) : std::nullopt;
         auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
         auto const ordered = bot::directions(ct.get_dir());
