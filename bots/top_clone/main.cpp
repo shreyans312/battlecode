@@ -559,12 +559,13 @@ int movement_cost(unswbc::Controller const& ct, unswbc::Direction direction)
 
 unswbc::Direction safety_filter(unswbc::Controller const& ct, unswbc::Direction planned)
 {
-    if (traffic_safe_step(ct, planned)) return planned;
     auto best = planned;
     int best_cost = std::numeric_limits<int>::max();
-    for (auto direction : directions(ct.get_dir())) {
+    for (auto direction : directions(planned)) {
         if (!traffic_safe_step(ct, direction)) continue;
-        int const cost = movement_cost(ct, direction);
+        int const deviation = direction == planned ? 0
+            : direction == planned.get_opposite() ? 8 : 4;
+        int const cost = movement_cost(ct, direction) + deviation;
         if (cost < best_cost) {
             best = direction;
             best_cost = cost;

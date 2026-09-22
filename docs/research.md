@@ -106,6 +106,10 @@ Overall: 55–0–9. Per-map against the four-opponent portfolio: Big Empty 8–
 
 Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org/abs/1711.00832), [population-based training](https://arxiv.org/abs/1711.09846), [MAP-Elites](https://arxiv.org/abs/1504.04909), and [population-based multi-agent training on randomized environments](https://arxiv.org/abs/1807.01281). Battlecode-specific workflow evidence comes from the [2025 winner postmortem](https://battlecode.org/assets/files/postmortem-2025-just-woke-up.pdf), [2026 runner-up postmortem](https://battlecode.org/assets/files/postmortem-2026-generalized-strokes-theorem.pdf), and [XSquare's guide](https://battlecode.org/assets/files/battlecode-guide-xsquare.pdf): start simple, A/B every map and colour, inspect replays, copy only understood mechanisms, keep changes isolated, and prefer robust primitives over exotic optimization.
 
+## V18 all-action micro - rejected 2026-09-23
+
+Copied the MIT 2025 winner's fuzzy-move mechanism: score every safe direction for local geometry and retain route intent as a small bias. It tied v17 8-8, then scored 42-22 against v16/v15/v13/hybrid versus v17's 46-18. The mechanism duplicates `choose_move`'s existing first-step flood-fill and perturbs good routes, so it is checkpointed but rejected.
+
 ## Human parallel tasks
 
 - Watch one representative loss per map and record the earliest move that reduced escape space, not the final collision.
