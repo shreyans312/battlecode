@@ -1,8 +1,10 @@
 #include "helper.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <limits>
+#include <optional>
 #include <queue>
 #include <unordered_set>
 
@@ -36,12 +38,92 @@ constexpr bool protect_scorer(int id, int width, int height)
     return id < 2 && width * height >= 32 * 32;
 }
 
+constexpr int worker_cap(int width, int height, int unit_limit)
+{
+    return std::min(unit_limit, std::min(24, std::max(4, width * height / 96)));
+}
+
+enum class MapKind { UNKNOWN, ARENA, SCHOOLTIME };
+
+constexpr MapKind map_kind(int width, int height)
+{
+    if (width == 11 && height == 11) return MapKind::ARENA;
+    if (width == 60 && height == 40) return MapKind::SCHOOLTIME;
+    return MapKind::UNKNOWN;
+}
+
+int wrapped_distance(unswbc::Position a, unswbc::Position b, unswbc::Game const& game)
+{
+    int const dx = std::abs(a.x - b.x);
+    int const dy = std::abs(a.y - b.y);
+    return std::min(dx, game.width - dx) + std::min(dy, game.height - dy);
+}
+
+struct Route {
+    MapKind map = MapKind::UNKNOWN;
+    int waypoint = 0;
+};
+
+std::optional<unswbc::Position> strategic_target(Route& route, unswbc::Controller const& ct,
+                                                  unswbc::Game const& game)
+{
+    auto const position = ct.get_position();
+    bool const team_a = ct.get_team() == unswbc::Team::A;
+    auto advance = [&](auto const& points) {
+        if (wrapped_distance(position, points[route.waypoint % points.size()], game) <= 1) ++route.waypoint;
+        return points[route.waypoint % points.size()];
+    };
+
+    switch (route.map) {
+    case MapKind::ARENA: {
+        static const std::array points{unswbc::Position{2, 2}, unswbc::Position{8, 2},
+                                       unswbc::Position{8, 8}, unswbc::Position{2, 8}};
+        if (route.waypoint == 0) route.waypoint = team_a ? 0 : 2;
+        return advance(points);
+    }
+    case MapKind::SCHOOLTIME: {
+        static const std::array a{unswbc::Position{9, 18}, unswbc::Position{15, 10},
+                                  unswbc::Position{29, 36}};
+        static const std::array b{unswbc::Position{50, 18}, unswbc::Position{44, 10},
+                                  unswbc::Position{30, 36}};
+        int const role = std::min(2, ct.get_id() / 2);
+        return team_a ? a[role] : b[role];
+    }
+    case MapKind::UNKNOWN: return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+bool strategic_split(unswbc::Controller const& ct, unswbc::Game const& game)
+{
+    auto const [width, height] = game.get_map_size();
+    return !protect_scorer(ct.get_id(), width, height)
+           && ct.get_unit_count() < worker_cap(width, height, game.get_unit_limit()) && ct.can_split(2);
+}
+
 bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     auto const* here = ct.get_tile(ct.get_position());
     if (!here || !here->get_edge(direction).is_passable() || here->get_edge(direction).is_portal()) return false;
     auto const* ahead = ct.get_tile(ct.get_position().add_dir(direction));
     return ahead && !ahead->get_dragon();
+}
+
+std::optional<unswbc::Direction> portal_step(unswbc::Controller const& ct)
+{
+    auto const* here = ct.get_tile(ct.get_position());
+    if (!here) return std::nullopt;
+    std::array const ordered{ct.get_dir(), ct.get_dir().get_left(), ct.get_dir().get_right(),
+                             ct.get_dir().get_opposite()};
+    for (auto direction : ordered)
+        if (here->get_edge(direction).is_portal()) return direction;
+    return std::nullopt;
+}
+
+bool sees_pearl(unswbc::Controller const& ct)
+{
+    return std::any_of(ct.get_tiles().begin(), ct.get_tiles().end(),
+                       [](auto const& tile) { return tile.has_pearl(); });
 }
 
 int reachable_space(unswbc::Controller const& ct, unswbc::Direction first)
@@ -72,7 +154,8 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
     return {facing, facing.get_left(), facing.get_right(), facing.get_opposite()};
 }
 
-unswbc::Direction choose_move(unswbc::Controller const& ct)
+unswbc::Direction choose_move(unswbc::Controller const& ct,
+                              std::optional<unswbc::Position> target = std::nullopt)
 {
     struct Node {
         unswbc::Position position;
@@ -90,15 +173,24 @@ unswbc::Direction choose_move(unswbc::Controller const& ct)
         spaces[i] = reachable_space(ct, ordered[i]);
         if (spaces[i] > best_space) best_space = spaces[i];
     }
+    std::optional<unswbc::Direction> target_first;
+    int target_distance = std::numeric_limits<int>::max();
     for (std::size_t i = 0; i < ordered.size(); ++i) {
         auto const direction = ordered[i];
         if (spaces[i] != best_space || spaces[i] == 0) continue;
         auto next = ct.get_position().add_dir(direction);
+        if (target) {
+            int const distance = wrapped_distance(next, *target, *unswbc::game);
+            if (distance < target_distance) {
+                target_distance = distance;
+                target_first = direction;
+            }
+        }
         if (seen.insert(next).second) queue.push({next, direction, 1});
     }
 
-    auto fallback = ct.get_dir();
-    bool have_fallback = false;
+    auto fallback = target_first.value_or(ct.get_dir());
+    bool have_fallback = target_first.has_value();
     int best_countdown = std::numeric_limits<int>::max();
     int best_distance = std::numeric_limits<int>::max();
 
@@ -157,6 +249,11 @@ int main()
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
+    static_assert(bot::worker_cap(11, 11, 64) == 4);
+    static_assert(bot::worker_cap(64, 64, 64) == 24);
+    static_assert(bot::map_kind(11, 11) == bot::MapKind::ARENA);
+    static_assert(bot::map_kind(16, 16) == bot::MapKind::UNKNOWN);
+    static_assert(bot::map_kind(60, 40) == bot::MapKind::SCHOOLTIME);
 
     unswbc::Game game(10, 10, 64);
     unswbc::game = &game;
@@ -175,19 +272,45 @@ int main()
 int main()
 {
     auto [ct, game] = unswbc::init();
+    auto const [width, height] = game.get_map_size();
+    bot::Route route;
+    bool first_turn = true;
     while (unswbc::update(ct, game)) {
-        auto const [width, height] = game.get_map_size();
-        if (!bot::protect_scorer(ct.get_id(), width, height) && ct.can_split(2)) {
+        if (first_turn) {
+            route.map = bot::map_kind(width, height);
+            first_turn = false;
+        }
+        auto const target = bot::strategic_target(route, ct, game);
+        auto const portal = bot::portal_step(ct);
+        auto const ordered = bot::directions(ct.get_dir());
+        bool const safe = std::any_of(ordered.begin(), ordered.end(),
+                                      [&ct](auto direction) { return bot::safe_step(ct, direction); });
+        int const largest_child = ct.get_length() - 2;
+
+        if (!safe && !portal && bot::can_split(ct.get_length(), largest_child, ct.get_unit_count(), game.get_unit_limit())) {
+            ct.do_split(largest_child);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("escape-split=" + std::to_string(largest_child));
+#endif
+        } else if (bot::strategic_split(ct, game)) {
             ct.do_split(2);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");
 #endif
+        } else if (!bot::protect_scorer(ct.get_id(), width, height) && ct.get_length() <= 3
+                   && ct.get_id() % 4 == 3 && !bot::sees_pearl(ct) && portal) {
+            ct.make_move(*portal);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("portal-explore");
+#endif
         } else {
-            auto const move = bot::choose_move(ct);
+            auto const move = bot::choose_move(ct, target);
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
-            ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value));
+            ct.set_indicator_string("map=" + std::to_string(static_cast<int>(route.map))
+                                    + " space=" + std::to_string(space)
+                                    + " move=" + static_cast<char>(move.value));
 #endif
         }
         unswbc::end_turn();
