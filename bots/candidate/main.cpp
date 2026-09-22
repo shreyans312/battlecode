@@ -1,5 +1,6 @@
 #include "helper.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <limits>
@@ -275,6 +276,68 @@ std::array<unswbc::Direction, 4> directions(unswbc::Direction facing)
     return {facing, facing.get_left(), facing.get_right(), facing.get_opposite()};
 }
 
+int safe_exits(unswbc::Controller const& ct, unswbc::Position position,
+               unswbc::Direction facing)
+{
+    auto const* tile = ct.get_tile(position);
+    if (!tile) return 0;
+    int count = 0;
+    for (auto direction : directions(facing)) {
+        if (direction == facing.get_opposite() || !tile->get_edge(direction).is_passable()
+            || tile->get_edge(direction).is_portal()) continue;
+        auto const* next = ct.get_tile(position.add_dir(direction));
+        count += next && !next->get_dragon();
+    }
+    return count;
+}
+
+bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
+{
+    if (!safe_step(ct, direction)) return false;
+    auto const next = ct.get_position().add_dir(direction);
+    if (safe_exits(ct, next, direction) > 1) return true;
+
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (!dragon || !dragon->is_head() || dragon->get_team() != ct.get_team()
+            || dragon->get_id() >= ct.get_id() || dragon->get_dir() != direction.get_opposite()) continue;
+        bool const aligned = tile.get_position().x == next.x || tile.get_position().y == next.y;
+        if (aligned && grid_distance(tile.get_position(), next) <= 3) return false;
+    }
+    return true;
+}
+
+int movement_cost(unswbc::Controller const& ct, unswbc::Direction direction)
+{
+    auto const next = ct.get_position().add_dir(direction);
+    int const exits = safe_exits(ct, next, direction);
+    int cost = 16 * std::max(0, 2 - exits) - 4 * exits;
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (!dragon || !dragon->is_head() || dragon->get_team() != ct.get_team()
+            || dragon->get_id() == ct.get_id()) continue;
+        int const proximity = std::max(0, 4 - grid_distance(next, tile.get_position()));
+        cost += proximity * (dragon->get_id() < ct.get_id() ? 8 : 3);
+    }
+    return cost;
+}
+
+unswbc::Direction safety_filter(unswbc::Controller const& ct, unswbc::Direction planned)
+{
+    if (traffic_safe_step(ct, planned)) return planned;
+    auto best = planned;
+    int best_cost = std::numeric_limits<int>::max();
+    for (auto direction : directions(ct.get_dir())) {
+        if (!traffic_safe_step(ct, direction)) continue;
+        int const cost = movement_cost(ct, direction);
+        if (cost < best_cost) {
+            best = direction;
+            best_cost = cost;
+        }
+    }
+    return best;
+}
+
 unswbc::Direction choose_move(unswbc::Controller const& ct,
     std::array<int, 64 * 64> const* last_visit = nullptr,
     std::optional<unswbc::Position> claim = std::nullopt,
@@ -532,6 +595,7 @@ int main()
     controller.sonar_messages = {bot::claim_message({6, 5}, 100, 2, unswbc::Team::A)};
     claim.receive(controller, game);
     assert(!claim.target); // Locally consumed claims are ignored.
+    return 0;
 }
 #else
 int main()
@@ -549,7 +613,17 @@ int main()
             !scorer && game.get_round_num() - scout.last_growth >= 12);
         auto const attack = scorer ? std::nullopt : bot::worker_attack(ct);
         auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
-        if (attack) {
+        auto const ordered = bot::directions(ct.get_dir());
+        bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
+            [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
+        int const largest_child = ct.get_length() - 2;
+        if (!any_safe && bot::can_split(ct.get_length(), largest_child,
+                                       ct.get_unit_count(), game.get_unit_limit())) {
+            ct.do_split(largest_child);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("escape split");
+#endif
+        } else if (attack) {
             ct.make_move(*attack);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("worker head trade");
@@ -575,8 +649,9 @@ int main()
                 continue;
             }
             std::optional<unswbc::Position> chosen_pearl;
-            auto const move = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
+            auto const planned = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
                 claim.target, &chosen_pearl, !scorer);
+            auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
             if (chosen_pearl && ct.get_unit_count() > 1)
                 ct.send_sonar(bot::claim_message(*chosen_pearl, game.get_round_num(), ct.get_id(), ct.get_team()));
@@ -589,5 +664,6 @@ int main()
         }
         unswbc::end_turn();
     }
+    return 0;
 }
 #endif
