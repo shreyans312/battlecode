@@ -385,6 +385,12 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 
 std::array<unswbc::Direction, 4> directions(unswbc::Direction facing);
 
+bool forced_contact_map()
+{
+    auto const [width, height] = unswbc::game->get_map_size();
+    return width * height <= 16 * 16;
+}
+
 std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
 {
     if (ct.get_length() > 3 || ct.get_unit_count() <= 1) return std::nullopt;
@@ -401,7 +407,11 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
             auto const* part = seen.get_dragon();
             if (part && part->get_id() == enemy->get_id()) ++visible_length;
         }
-        if (visible_length >= ct.get_length()) return direction;
+        // Equal head trades erase one collector from each side and do not
+        // improve the longest-dragon objective. Sacrifice a short worker only
+        // when the visible body proves an exchange-rate advantage.
+        int const required_gain = forced_contact_map() ? 0 : 2;
+        if (visible_length >= ct.get_length() + required_gain) return direction;
     }
     return std::nullopt;
 }
@@ -509,7 +519,11 @@ bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction
 {
     if (!safe_step(ct, direction)) return false;
     auto const next = ct.get_position().add_dir(direction);
-    if (ct.get_length() >= 4) {
+    // Counterfactual one-ply kernel: after we occupy `next`, any visible
+    // enemy head one step away can choose a mutual kill later in the round or
+    // on its next turn. Treat that response as unsafe for every role; an
+    // explicitly profitable worker_attack is executed before this filter.
+    if (!forced_contact_map() || ct.get_length() >= 4) {
         for (auto const& tile : ct.get_tiles()) {
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
@@ -715,13 +729,24 @@ int main()
     assert(!bot::safe_step(controller, unswbc::Direction::NORTH));
     controller.length = 2;
     controller.unit_count = 2;
+    game.width = game.height = 32;
     controller.vision = unswbc::Vision({here,
         unswbc::Tile({5, 4}, unswbc::DragonPart({5, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
         unswbc::Tile({5, 3}, unswbc::DragonPart({5, 3}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false))});
+    assert(!bot::worker_attack(controller));
+    controller.vision.tiles.push_back(unswbc::Tile({5, 2}, unswbc::DragonPart(
+        {5, 2}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false)));
+    controller.vision.tiles.push_back(unswbc::Tile({5, 1}, unswbc::DragonPart(
+        {5, 1}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false)));
     assert(bot::worker_attack(controller).has_value());
     controller.unit_count = 1;
     assert(!bot::worker_attack(controller));
     controller.unit_count = 2;
+    game.width = game.height = 10;
+    controller.vision = unswbc::Vision({here,
+        unswbc::Tile({5, 4}, unswbc::DragonPart({5, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
+        unswbc::Tile({5, 3}, unswbc::DragonPart({5, 3}, 1, unswbc::Team::B, unswbc::Direction::NORTH, false))});
+    assert(bot::worker_attack(controller).has_value());
     controller.vision.get_tile({5, 4})->dragon_part->team = unswbc::Team::A;
     assert(!bot::worker_attack(controller));
 
@@ -851,7 +876,10 @@ int main()
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
             && ct.get_length() > 2) scorer_child = true;
         auto const target = bot::strategic_target(map, ct, game);
-        bool const scorer = false;
+        // A large child born after expansion starts with fresh memory but can
+        // infer its scorer role from that first state. v15 detected this role
+        // only to stop splitting, then still attacked and yielded its pearls.
+        bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
         auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
