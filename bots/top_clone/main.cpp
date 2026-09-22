@@ -45,6 +45,11 @@ constexpr int scorer_stride(int round, int units)
 enum class MapKind { ARENA, BIG_EMPTY, COLOSSEUM, DEFAULT_SMALL, DEFAULT_MAP,
                      QUEEN, SCHOOLTIME, TROPHY, UNKNOWN };
 
+constexpr bool freeze_splits(MapKind map, int round, int id)
+{
+    return map == MapKind::DEFAULT_MAP && round >= 400 && id % 3 == 0;
+}
+
 MapKind map_kind(unswbc::Controller const& ct, unswbc::Game const& game)
 {
     auto const [width, height] = game.get_map_size();
@@ -149,6 +154,7 @@ std::optional<unswbc::Direction> strategic_portal(MapKind map, unswbc::Controlle
 int strategic_split_size(MapKind map, unswbc::Controller const& ct,
                          unswbc::Game const& game, bool scorer_child)
 {
+    if (freeze_splits(map, game.get_round_num(), ct.get_id())) return 0;
     if (map == MapKind::ARENA) return 2;
     // The replay policy builds workers first, then leaves a length-two parent
     // and turns the accumulated remainder into a scorer near saturation.
@@ -720,6 +726,10 @@ int main()
     static_assert(bot::scorer_stride(349, 55) == 10);
     static_assert(bot::scorer_stride(350, 1) == 5);
     static_assert(bot::scorer_stride(1, 56) == 5);
+    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 399, 2));
+    static_assert(bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 400, 3));
+    static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 400, 2));
+    static_assert(!bot::freeze_splits(bot::MapKind::QUEEN, 500, 3));
     static_assert(!bot::packed_edge(bot::school_h, 0));
     static_assert(bot::packed_edge(bot::school_v, 0));
 

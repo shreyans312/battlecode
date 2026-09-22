@@ -1,5 +1,18 @@
 # Strategy and experiment ledger
 
+## v27 one-third endgame freeze - 2026-09-23
+
+Candiru stopped splitting after round 400 in match 56048 and grew its longest
+dragon from four to 18.  Freezing every friendly worker at round 400 lost both
+colours to v17; freezing half reduced the v19 result.  The retained variant
+freezes voluntary splitting only for Default-map dragons whose ID is divisible
+by three.  Emergency escape splitting remains available, and two-thirds of the
+population continues the collection/replenishment loop.
+
+Default cross-play: v17 2-0; v15, v16, hybrid and split-all 2-0 each; v19 1-1.
+Portfolio total is 11-1, versus v26's 10-2 and stable v17's 9-3.  This isolated
+endgame hedge is the v27 online candidate; v17 remains the active stable bot.
+
 ## v26 hedged scorer timing - 2026-09-23
 
 Candiru replay 55865 revealed an economy-to-scoring phase change: its longest
