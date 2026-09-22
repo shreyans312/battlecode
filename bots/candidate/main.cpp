@@ -109,6 +109,55 @@ bool safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
     return ahead && !ahead->get_dragon();
 }
 
+int safe_exits(unswbc::Controller const& ct, unswbc::Position position,
+               unswbc::Direction facing)
+{
+    auto const* tile = ct.get_tile(position);
+    if (!tile) return 0;
+    int exits = 0;
+    for (auto direction : unswbc::Direction::get_direction_list()) {
+        if (direction == facing.get_opposite() || !tile->get_edge(direction).is_passable()
+            || tile->get_edge(direction).is_portal()) continue;
+        auto const* next = ct.get_tile(position.add_dir(direction));
+        exits += next && !next->get_dragon();
+    }
+    return exits;
+}
+
+bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
+{
+    if (!safe_step(ct, direction)) return false;
+    auto const next = ct.get_position().add_dir(direction);
+    if (safe_exits(ct, next, direction) > 1) return true;
+
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (!dragon || !dragon->is_head() || dragon->get_team() != ct.get_team()
+            || dragon->get_id() >= ct.get_id() || dragon->get_dir() != direction.get_opposite()) continue;
+        bool const aligned = tile.get_position().x == next.x || tile.get_position().y == next.y;
+        if (aligned && wrapped_distance(tile.get_position(), next, *unswbc::game) <= 3) return false;
+    }
+    return true;
+}
+
+int movement_cost(unswbc::Controller const& ct, unswbc::Direction direction,
+                  std::optional<unswbc::Position> target)
+{
+    auto const next = ct.get_position().add_dir(direction);
+    int const exits = safe_exits(ct, next, direction);
+    int cost = target ? wrapped_distance(next, *target, *unswbc::game) : 0;
+    cost += 16 * std::max(0, 2 - exits) - 4 * exits;
+
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* dragon = tile.get_dragon();
+        if (!dragon || !dragon->is_head() || dragon->get_team() != ct.get_team()
+            || dragon->get_id() == ct.get_id()) continue;
+        int const proximity = std::max(0, 4 - wrapped_distance(next, tile.get_position(), *unswbc::game));
+        cost += proximity * (dragon->get_id() < ct.get_id() ? 8 : 3);
+    }
+    return cost;
+}
+
 std::optional<unswbc::Direction> portal_step(unswbc::Controller const& ct)
 {
     auto const* here = ct.get_tile(ct.get_position());
@@ -281,13 +330,17 @@ int main()
             first_turn = false;
         }
         auto const target = bot::strategic_target(route, ct, game);
-        auto const portal = bot::portal_step(ct);
+        bool const use_traffic = width != 25 || height != 25;
+        auto const portal = use_traffic ? std::nullopt : bot::portal_step(ct);
         auto const ordered = bot::directions(ct.get_dir());
         bool const safe = std::any_of(ordered.begin(), ordered.end(),
-                                      [&ct](auto direction) { return bot::safe_step(ct, direction); });
+            [&](auto direction) {
+                return use_traffic ? bot::traffic_safe_step(ct, direction) : bot::safe_step(ct, direction);
+            });
         int const largest_child = ct.get_length() - 2;
 
-        if (!safe && !portal && bot::can_split(ct.get_length(), largest_child, ct.get_unit_count(), game.get_unit_limit())) {
+        if (!safe && !portal
+            && bot::can_split(ct.get_length(), largest_child, ct.get_unit_count(), game.get_unit_limit())) {
             ct.do_split(largest_child);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("escape-split=" + std::to_string(largest_child));
@@ -297,14 +350,23 @@ int main()
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");
 #endif
-        } else if (!bot::protect_scorer(ct.get_id(), width, height) && ct.get_length() <= 3
-                   && ct.get_id() % 4 == 3 && !bot::sees_pearl(ct) && portal) {
+        } else if (!use_traffic && !bot::protect_scorer(ct.get_id(), width, height)
+                   && ct.get_length() <= 3 && ct.get_id() % 4 == 3
+                   && !bot::sees_pearl(ct) && portal) {
             ct.make_move(*portal);
-#ifdef BOT_DEBUG
-            ct.set_indicator_string("portal-explore");
-#endif
         } else {
-            auto const move = bot::choose_move(ct, target);
+            auto move = bot::choose_move(ct, target);
+            if (use_traffic && !bot::traffic_safe_step(ct, move)) {
+                int best_cost = std::numeric_limits<int>::max();
+                for (auto direction : ordered) {
+                    if (!bot::traffic_safe_step(ct, direction)) continue;
+                    int const cost = bot::movement_cost(ct, direction, target);
+                    if (cost < best_cost) {
+                        best_cost = cost;
+                        move = direction;
+                    }
+                }
+            }
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
