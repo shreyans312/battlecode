@@ -875,7 +875,13 @@ int main()
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
             && ct.get_length() > 2) scorer_child = true;
-        auto const target = bot::strategic_target(map, ct, game);
+        // Devil was the only official v16 win and is also the only active map
+        // without a memorised target table. Use observed countdowns and local
+        // frontier memory by default. Retain Schooltime's verified maze router
+        // and Big Empty's deconflicted sweep, the one route that beat online
+        // allocation in both colours.
+        auto const target = map == bot::MapKind::SCHOOLTIME || map == bot::MapKind::BIG_EMPTY
+            ? bot::strategic_target(map, ct, game) : std::nullopt;
         // A large child born after expansion starts with fresh memory but can
         // infer its scorer role from that first state. v15 detected this role
         // only to stop splitting, then still attacked and yielded its pearls.
