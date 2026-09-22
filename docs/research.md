@@ -1,5 +1,18 @@
 # Strategy and experiment ledger
 
+## v22 emergency population hedge - 2026-09-23
+
+Live Default loss 55213 showed the scorer leading the primary tiebreak at round 400
+(length 33 versus 3) while the team collapsed to three dragons and was eliminated at
+round 424.  The candidate now lets a designated scorer of length at least eight split
+off one size-two worker when population is at most eight before round 425.  This spends
+the minimum possible scorer length only in an extinction-risk state.
+
+Sequential local cross-play was outcome-neutral versus exact v17 (8-8) and the
+split-all exploiter (13-3), with no crashes or invalid actions.  A population floor of
+16 was rejected after turning both Queen colours into losses.  Promotion remains
+blocked on an online extinction-heavy opponent test; v17 stays active.
+
 ## Elimination-focused rewrite - 2026-09-21
 
 Replaced the v0 pure-survival baseline in `bots/champion` with a role-split, aggression-first strategy:

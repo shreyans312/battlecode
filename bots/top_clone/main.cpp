@@ -149,7 +149,11 @@ int strategic_split_size(MapKind map, unswbc::Controller const& ct,
     // and turns the accumulated remainder into a scorer near saturation.
     if (map != MapKind::TROPHY
         && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)) {
-        if (scorer_child) return 0;
+        // The scorer is also the team's length reserve. Spend two segments on
+        // one replacement worker only when attrition threatens elimination.
+        if (scorer_child)
+            return ct.get_unit_count() <= 8 && ct.get_length() >= 8
+                && game.get_round_num() < 425 ? 2 : 0;
         if (ct.get_id() % 5 == 0)
             return ct.get_length() >= 6 ? ct.get_length() - 2 : 0;
         return 2;
@@ -723,6 +727,12 @@ int main()
     unswbc::Vision vision({here, north});
     unswbc::Controller controller(0, unswbc::Team::A, unswbc::Direction::NORTH, vision, 64);
     controller.head.position = {5, 5};
+    controller.length = 8;
+    controller.unit_count = 8;
+    game.round_num = 100;
+    assert(bot::strategic_split_size(bot::MapKind::DEFAULT_MAP, controller, game, true) == 2);
+    controller.unit_count = 9;
+    assert(bot::strategic_split_size(bot::MapKind::DEFAULT_MAP, controller, game, true) == 0);
     assert(bot::safe_step(controller, unswbc::Direction::NORTH));
     assert(bot::reachable_space(controller, unswbc::Direction::NORTH) == 1);
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
