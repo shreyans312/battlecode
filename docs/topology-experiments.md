@@ -31,4 +31,6 @@ The broad trap flipped Big Empty from a control win to a loss: bodies created a 
 
 **REJECT** local geometric Voronoi deferral and one-frame articulation occupation from the stable bot. The combined prototype remains at commit `028753d`; candidate source is restored to v11.
 
+At the team's explicit request, combined checkpoint `028753d` was uploaded and activated as experimental server submission v12 `voronoi-traps-v1` (ID 1452) for live validation. This deployment does not change the local promotion decision; v11 (ID 900) is the rollback.
+
 **REVISIT** only with time persistence: require the same choke for multiple observations, predict body release times, and value a block by the enemy scorer's lost reachable area rather than visible component size alone. Promotion threshold: beat v11, v9 and v8 across both colours without worsening Big Empty or total elimination.
