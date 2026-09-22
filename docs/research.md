@@ -111,6 +111,10 @@ Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org
 - **V18 all-action micro — rejected.** Copied the 2025 winner's fuzzy-move scoring. It tied v17 8-8, then scored 42-22 against v16/v15/v13/hybrid versus v17's 46-18. This duplicated `choose_move`'s existing first-step flood-fill and perturbed good routes.
 - **V19 persistent exploration waypoint — candidate.** Copied the winner's persistent semi-random exploration target, adapted to a torus as a deterministic opposite-map waypoint. It activates only after a local revisit and only on maps at least 25x25. V19 beat v17 10-6 and scored 47-17 against v16/v15/v13/hybrid versus v17's 46-18. No crash or no-valid-action death occurred. Official top-team testing remains required.
 
+## V18 live rejection and v20 scorer screen - 2026-09-23
+
+Server v18 (`v19-waypoint-exploration`) went 3-7 and was rolled back to v17. In Default loss 55213, our protected scorer led 17-3 at round 250 and 33-3 at round 400, but our living population fell from 18 to 3 while JalSena grew from 33 to 63; the game ended by our elimination at round 424. We recorded 49 head-to-head deaths. V20 therefore disables voluntary worker head trades on Default until 32 friendly dragons are alive. The change preserves v19's outcomes against v17, v16, v15, v13, hybrid and split-all in targeted both-colour Default tests, but remains unpromoted because those opponents did not produce a measurable win delta.
+
 ## Human parallel tasks
 
 - Watch one representative loss per map and record the earliest move that reduced escape space, not the final collision.

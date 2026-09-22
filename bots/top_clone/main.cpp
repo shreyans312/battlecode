@@ -410,7 +410,11 @@ bool forced_contact_map()
 
 std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
 {
-    if (ct.get_length() > 3 || ct.get_unit_count() <= 1) return std::nullopt;
+    // Live Default loss: trading below 32 workers erased the screen around a
+    // length-33 winning scorer while the opponent kept 50-60 collectors.
+    auto const [width, height] = unswbc::game->get_map_size();
+    if (ct.get_length() > 3 || ct.get_unit_count() <= 1
+        || (width == 32 && height == 32 && ct.get_unit_count() < 32)) return std::nullopt;
     auto const* here = ct.get_tile(ct.get_position());
     if (!here) return std::nullopt;
     for (auto direction : unswbc::Direction::get_direction_list()) {
@@ -745,7 +749,7 @@ int main()
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
     assert(!bot::safe_step(controller, unswbc::Direction::NORTH));
     controller.length = 2;
-    controller.unit_count = 2;
+    controller.unit_count = 32;
     game.width = game.height = 32;
     controller.vision = unswbc::Vision({here,
         unswbc::Tile({5, 4}, unswbc::DragonPart({5, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
