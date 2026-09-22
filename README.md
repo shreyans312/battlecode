@@ -9,7 +9,7 @@ c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/champion/main.cpp -o /tmp/strategy-
 ```
 
 - `bots/champion`: adaptive scorer v7, the measured local champion.
-- `bots/candidate`: v9 portal/frontier policy + two-round directional pearl claims. [Sonar results](docs/sonar-experiments.md): 32–16 across v7/v8/v9; 9–7 versus current v9.
+- `bots/candidate`: v13 worker Voronoi/traps with protected-scorer pearl priority. [Live review](docs/v12-live-review.md): 29-19 across v11/v9/v8.
 - `bots/starter`: untouched official C++ starter opponent.
 - `bots/maps`: official toolkit 0.3.6 maps.
 - `tools/bench.py`: two-bot, both-colour map sweep.
