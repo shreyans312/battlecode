@@ -74,6 +74,12 @@ Evidence: the phase policy won official unranked match 57245 against Candiru by 
 
 The sonar claim variant is rejected. Against the same Candiru submission, map, and colour, official match 68576 reversed the phase-policy win into a 12–148 loss. By round 200 our living population fell from 26 in the no-sonar match to 11, and successful splits fell from 51 to 22. It sent 516 pings, over-separated collectors, and starved reproduction. Its 4–0 local result was an opponent-overfit false positive. Keep the protocol self-test, but do not call it in competitive play.
 
+## Passive map reconstruction - 2026-09-23
+
+v32 records only static structure: observed open, kelp, and portal edges; viable horizontal, vertical, and rotational symmetries; inferred mirrored edges once one symmetry remains; and portal IDs. A* can route over confirmed ordinary edges, but reconstruction does not choose goals or alter movement. Newly observed portals emit one encrypted, checksummed sonar delta; received data fills only unknown edges and never overrides local or symmetric evidence. This is game-grade 32-bit obfuscation, not internet-grade security.
+
+Cross-play against v30 was exactly 8–8 with identical per-colour outcomes and death counts on all eight maps, verifying behaviour neutrality. The cleanup also deleted the rejected pearl-claim protocol and unused probabilistic portal scout instead of carrying failed strategies in the tournament source.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.
