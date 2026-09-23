@@ -32,6 +32,11 @@ constexpr bool can_split(int length, int child_size, int units, int unit_limit)
     return child_size >= 2 && length - child_size >= 2 && units < unit_limit;
 }
 
+constexpr bool last_survivor_split(int length, int units, int unit_limit, int round)
+{
+    return units == 1 && round < 450 && can_split(length, 2, units, unit_limit);
+}
+
 constexpr bool protect_scorer(int id, int width, int height)
 {
     return id < 2 && width * height >= 32 * 32;
@@ -545,21 +550,66 @@ int safe_exits(unswbc::Controller const& ct, unswbc::Position position,
     return count;
 }
 
+bool enemy_can_intercept(unswbc::Controller const& ct, unswbc::Position target)
+{
+    for (auto const& head_tile : ct.get_tiles()) {
+        auto const* head = head_tile.get_dragon();
+        if (!head || !head->is_head() || head->get_team() == ct.get_team()) continue;
+        int visible_length = 0;
+        for (auto const& tile : ct.get_tiles()) {
+            auto const* part = tile.get_dragon();
+            visible_length += part && part->get_id() == head->get_id();
+        }
+        // Match 90272 is the verified two-step failure. Longer speculative
+        // threat cones made the bot choose certain wall deaths in cross-play.
+        int const max_steps = std::min(2, std::max(1, visible_length - 1));
+        struct Node { unswbc::Position p; unswbc::Direction facing; int steps; };
+        std::queue<Node> queue;
+        std::unordered_set<int> seen;
+        queue.push({head_tile.position, head->get_dir(), 0});
+        while (!queue.empty()) {
+            auto const node = queue.front();
+            queue.pop();
+            if (node.steps >= max_steps) continue;
+            auto const* here = ct.get_tile(node.p);
+            if (!here) continue;
+            for (auto direction : directions(node.facing)) {
+                if (direction == node.facing.get_opposite()
+                    || !here->get_edge(direction).is_passable()
+                    || here->get_edge(direction).is_portal()) continue;
+                auto const next = node.p.add_dir(direction);
+                auto const* tile = ct.get_tile(next);
+                if (!tile) continue;
+                if (next == target) return true;
+                if (tile->get_dragon()) continue;
+                int const direction_index = direction.value == unswbc::Direction::NORTH ? 0
+                    : direction.value == unswbc::Direction::EAST ? 1
+                    : direction.value == unswbc::Direction::SOUTH ? 2 : 3;
+                int const key = (next.y * 64 + next.x) * 4 + direction_index;
+                if (seen.insert(key).second) queue.push({next, direction, node.steps + 1});
+            }
+        }
+    }
+    return false;
+}
+
 bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
 {
     if (!safe_step(ct, direction)) return false;
     auto const next = ct.get_position().add_dir(direction);
-    // Counterfactual one-ply kernel: after we occupy `next`, any visible
-    // enemy head one step away can choose a mutual kill later in the round or
-    // on its next turn. Treat that response as unsafe for every role; an
-    // explicitly profitable worker_attack is executed before this filter.
+    // A visible enemy can spend its known body length to intercept this head
+    // later in the round or before our next turn. Prefer every non-intercepted
+    // move before accepting that uncertain risk in safety_filter.
+    auto const [width, height] = unswbc::game->get_map_size();
+    if (ct.get_unit_count() == 1 && width == 25 && height == 35
+        && enemy_can_intercept(ct, next)) return false;
+    // Preserve v45's proven one-step avoidance for the rest of the team. The
+    // two-step extension above is deliberately restricted to the last dragon.
     if (!forced_contact_map() || ct.get_length() >= 4) {
         for (auto const& tile : ct.get_tiles()) {
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
-                && grid_distance(next, tile.position) <= 1) {
-                return false;
-            }
+                && grid_distance(next, tile.position) <= 1) return false;
         }
     }
     if (safe_exits(ct, next, direction) > 1) return true;
@@ -603,26 +653,28 @@ unswbc::Direction safety_filter(unswbc::Controller const& ct, unswbc::Direction 
         }
     }
     if (best_cost != std::numeric_limits<int>::max()) return best;
-    // A predicted enemy reply is uncertain; an occupied destination is not.
-    if (safe_step(ct, planned)) return planned;
-    for (auto d : directions(ct.get_dir())) if (safe_step(ct, d)) return d;
+    // Every predicted reply is risky, but an empty legal tile can still
+    // survive if the opponent declines or cannot afford the inferred sprint.
+    if (ct.get_unit_count() > 1) {
+        if (safe_step(ct, planned)) return planned;
+        for (auto d : directions(ct.get_dir())) if (safe_step(ct, d)) return d;
+    }
     auto const* here = ct.get_tile(ct.get_position());
     if (!here) return planned;
     for (auto d : directions(ct.get_dir()))
         if (d != ct.get_dir().get_opposite() && here->get_edge(d).is_portal()) return d;
-    // Every known exit is fatal. Taking an enemy with us is useful; taking a
-    // friendly head is worse than dying alone against kelp or a body.
-    for (auto d : directions(ct.get_dir())) {
-        auto const* tile = ct.get_tile(ct.get_position().add_dir(d));
-        auto const* part = tile ? tile->get_dragon() : nullptr;
-        if (here->get_edge(d).is_passable() && part && part->is_head() && part->get_team() != ct.get_team()) return d;
-    }
+    // Every known exit is fatal. Do not knowingly select an enemy head; prefer
+    // a solitary wall/body death over a mutual head-on elimination.
     for (auto d : directions(ct.get_dir())) {
         if (d == ct.get_dir().get_opposite()) continue;
         auto const* tile = ct.get_tile(ct.get_position().add_dir(d));
         auto const* part = tile ? tile->get_dragon() : nullptr;
-        if (!here->get_edge(d).is_passable() || !part || !part->is_head() || part->get_team() != ct.get_team()) return d;
+        if (!here->get_edge(d).is_passable() || (part && !part->is_head())) return d;
     }
+    // No solitary death exists. Keep the least-bad non-reversing command as
+    // the protocol requires an action; length >= 4 was already escape-split.
+    for (auto d : directions(ct.get_dir()))
+        if (d != ct.get_dir().get_opposite()) return d;
     return best;
 }
 
@@ -758,6 +810,8 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
 #ifdef STRATEGY_SELF_TEST
 int main()
 {
+    static_assert(bot::friend_field(4) > bot::friend_field(1));
+    static_assert(bot::friend_field(4) > bot::friend_field(6));
     static_assert(bot::better({true, 2, 2}, {false, 99, 99}));
     static_assert(bot::better({true, 5, 5}, {true, 4, 100}));
     static_assert(bot::better({true, 5, 9}, {true, 5, 8}));
@@ -765,6 +819,10 @@ int main()
     static_assert(bot::can_split(6, 2, 1, 64));
     static_assert(!bot::can_split(3, 2, 1, 64));
     static_assert(!bot::can_split(6, 2, 64, 64));
+    static_assert(bot::last_survivor_split(4, 1, 64, 45));
+    static_assert(!bot::last_survivor_split(3, 1, 64, 45));
+    static_assert(!bot::last_survivor_split(8, 2, 64, 45));
+    static_assert(!bot::last_survivor_split(8, 1, 64, 450));
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
@@ -837,6 +895,28 @@ int main()
     assert(kamikaze && kamikaze->size() == 2);
     controller.unit_count = 1;
     assert(!bot::calculated_sprint(controller, game));
+
+    // Match 90272, round 45: moving south left our head two steps from a
+    // length-three enemy, which sprinted N,E into it. The old safety filter
+    // detected only one-step replies and then downgraded to "empty is safe".
+    game.width = 25;
+    game.height = 35;
+    controller.head.position = {5, 5};
+    controller.head.dir = unswbc::Direction::SOUTH;
+    controller.vision = unswbc::Vision({here,
+        unswbc::Tile({5, 6}), unswbc::Tile({4, 6}), unswbc::Tile({6, 5}),
+        unswbc::Tile({5, 4}),
+        unswbc::Tile({4, 7}, unswbc::DragonPart({4, 7}, 7, unswbc::Team::B,
+            unswbc::Direction::WEST, true)),
+        unswbc::Tile({3, 7}, unswbc::DragonPart({3, 7}, 7, unswbc::Team::B,
+            unswbc::Direction::WEST, false)),
+        unswbc::Tile({2, 7}, unswbc::DragonPart({2, 7}, 7, unswbc::Team::B,
+            unswbc::Direction::WEST, false))});
+    assert(bot::enemy_can_intercept(controller, {5, 6}));
+    assert(!bot::traffic_safe_step(controller, unswbc::Direction::SOUTH));
+    assert(bot::safety_filter(controller, unswbc::Direction::SOUTH)
+        != unswbc::Direction::SOUTH);
+
     controller.length = 2;
     controller.unit_count = 2;
     controller.head.dir = unswbc::Direction::NORTH;
@@ -905,7 +985,7 @@ int main()
         // A large child born after expansion starts with fresh memory but can
         // infer its scorer role from that first state. v15 detected this role
         // only to stop splitting, then still attacked and yielded its pearls.
-        bool const scorer = scorer_child;
+        bool const scorer = scorer_child && ct.get_unit_count() > 1;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
         auto const escape = bot::escape_sprint(ct);
@@ -917,7 +997,13 @@ int main()
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
             [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
         int const largest_child = ct.get_length() - 2;
-        if (escape) {
+        if (bot::last_survivor_split(ct.get_length(), ct.get_unit_count(),
+                                     game.get_unit_limit(), game.get_round_num())) {
+            ct.do_split(2);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("last survivor split");
+#endif
+        } else if (escape) {
             ct.make_moves(*escape);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("sprint escape");

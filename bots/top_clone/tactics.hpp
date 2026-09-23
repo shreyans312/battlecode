@@ -1,7 +1,16 @@
 #pragma once
 
+#ifndef FRIEND_COHESION
+#define FRIEND_COHESION 4
+#endif
 
 namespace bot {
+
+constexpr int friend_field(int distance, int cohesion = FRIEND_COHESION)
+{
+    return -20 * std::max(0, 4 - distance)
+        - cohesion * std::max(0, distance - 4);
+}
 
 struct HarvestKernel {
     std::array<int, 64 * 64> seen_at{};
@@ -74,8 +83,10 @@ struct HarvestKernel {
             if (visited) gain -= 12 * std::max(0, 30 - (round + 1 - visited));
             for (auto const& t : ct.get_tiles()) {
                 auto const* part = t.get_dragon();
-                if (part && part->is_head() && part->get_team() == ct.get_team() && part->get_id() != ct.get_id())
-                    gain -= 20 * std::max(0, 4 - grid_distance(tile.position, t.position));
+                if (part && part->is_head() && part->get_team() == ct.get_team() && part->get_id() != ct.get_id()) {
+                    int const distance = grid_distance(tile.position, t.position);
+                    gain += friend_field(distance, width == 64 && height == 64 ? 0 : FRIEND_COHESION);
+                }
             }
             if (gain > best_gain) { best_gain = gain; best = path->first; }
         }
