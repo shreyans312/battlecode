@@ -78,7 +78,9 @@ The sonar claim variant is rejected. Against the same Candiru submission, map, a
 
 Each dragon now records only persistent map structure from its 7×7 observations: which coordinates have been seen and which cardinal edges are confirmed ordinary passages. Pearls, countdowns, and dragon bodies are deliberately not stored. When local exploration stalls, A* routes over the learned graph to the nearest tile bordering unseen space. Portals remain excluded because their exits require separate paired-edge memory. Split children correctly start with an empty map because program memory is not inherited.
 
-The 7×7 survival flood-fill remains unchanged: it answers reachable-area questions and visits at most 49 visible tiles, whereas A* is used only for long-range goal routing. Local cross-play was 12–4 versus v30, 12–4 versus v19, and 11–5 versus v17 and v15 (46–18 aggregate). No wall or no-valid-action deaths occurred. This is sufficient for an official unranked gate, not ranked activation.
+The 7×7 survival flood-fill remains unchanged: it answers reachable-area questions and visits at most 49 visible tiles, whereas A* was used only for long-range goal routing. Local cross-play was 12–4 versus v30, 12–4 versus v19, and 11–5 versus v17 and v15 (46–18 aggregate), with no wall or no-valid-action deaths.
+
+**REJECTED:** the official paired gate exposed anti-clone overfitting. Against the same Candiru submission, maps, and team colour, v31 lost all seven maps while the no-memory v30 control won 4–3. Structural A* flipped Default Small, Queen, Schooltime, and Trophy from wins to losses without rescuing Big Empty, Default, or Devil. Frontier coverage is not the objective: routing stalled workers away from locally productive regions sacrificed survival and longest-dragon growth. Keep the experiment only as a historical opponent; do not merge or activate it.
 
 ## Baseline v0 - 2026-09-21
 
