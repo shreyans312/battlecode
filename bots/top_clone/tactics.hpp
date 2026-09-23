@@ -93,7 +93,7 @@ std::optional<std::vector<unswbc::Direction>> escape_sprint(unswbc::Controller c
     std::optional<std::vector<unswbc::Direction>> best;
     int best_exits = 0;
     auto search = [&](auto&& self, unswbc::Position p, std::vector<unswbc::Direction> path) -> void {
-        if (path.size() >= 3) return;
+        if (path.size() >= (ct.get_length() >= 8 ? 4 : 3)) return;
         auto const* here = ct.get_tile(p);
         if (!here) return;
         auto const facing = path.empty() ? ct.get_dir() : path.back();
@@ -108,7 +108,7 @@ std::optional<std::vector<unswbc::Direction>> escape_sprint(unswbc::Controller c
             for (auto step : path) { previous = previous.add_dir(step); repeated |= next == previous; }
             if (repeated) continue;
             auto steps = path; steps.push_back(d);
-            bool threatened = false;
+            bool threatened = sprint_threat.contains(next);
             for (auto const& tile : ct.get_tiles()) {
                 auto const* part = tile.get_dragon();
                 if (part && part->is_head() && part->get_team() != ct.get_team()

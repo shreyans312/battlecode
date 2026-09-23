@@ -51,4 +51,48 @@ int main() {
         unswbc::Tile({10,3},unswbc::DragonPart({10,3},10,unswbc::Team::A,unswbc::Direction::NORTH,true))});
     auto sacrifice = bot::safety_filter(ct,unswbc::Direction::SOUTH);
     assert(sacrifice == unswbc::Direction::NORTH || sacrifice == unswbc::Direction::EAST);
+
+    // A five-segment enemy can reach this scorer in four steps, not five.
+    game.width = game.height = 32;
+    ct.head.position = {5,5}; ct.head.dir = unswbc::Direction::NORTH; ct.length = 8;
+    tiles.clear();
+    for (int y = 2; y <= 8; ++y) for (int x = 2; x <= 8; ++x)
+        tiles.emplace_back(unswbc::Position{x,y}, std::nullopt, -1);
+    ct.vision = unswbc::Vision(tiles);
+    ct.vision.get_tile({5,5})->dragon_part = ct.head;
+    for (int y = 3; y <= 7; ++y)
+        ct.vision.get_tile({8,y})->dragon_part = unswbc::DragonPart({8,y},21,
+            unswbc::Team::B,unswbc::Direction::WEST,y==3);
+    bot::sprint_threat.update(ct);
+    assert(bot::sprint_threat.contains({5,4}));
+    assert(!bot::sprint_threat.contains({4,4}));
+    assert(!bot::traffic_safe_step(ct, unswbc::Direction::NORTH));
+    auto dodge = bot::escape_sprint(ct);
+    if (dodge) {
+        auto p = ct.get_position();
+        for (auto d : *dodge) p = p.add_dir(d);
+        assert(!bot::sprint_threat.contains(p));
+    }
+    ct.vision.get_tile({8,3})->get_edge(unswbc::Direction::WEST).edge_type = unswbc::EdgeType::KELP;
+    ct.vision.get_tile({8,3})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
+    bot::sprint_threat.update(ct);
+    assert(!bot::sprint_threat.contains({5,3})); // Bodies/kelp block the attack.
+    ct.length = 3;
+    bot::sprint_threat.update(ct);
+    assert(!bot::sprint_threat.contains({8,2})); // No stale threat across turns.
+
+    ct.length = 8;
+    ct.vision = unswbc::Vision(tiles);
+    ct.vision.get_tile({5,5})->dragon_part = ct.head;
+    ct.vision.get_tile({5,5})->get_edge(unswbc::Direction::WEST).edge_type = unswbc::EdgeType::KELP;
+    std::array<unswbc::Position, 5> hunter_body{{{7,5}, {8,5}, {8,6}, {8,7}, {7,7}}};
+    for (int i = 0; i < 5; ++i)
+        ct.vision.get_tile(hunter_body[i])->dragon_part = unswbc::DragonPart(hunter_body[i],21,
+            unswbc::Team::B,unswbc::Direction::WEST,i==0);
+    bot::sprint_threat.update(ct);
+    dodge = bot::escape_sprint(ct);
+    assert(dodge && bot::can_sprint(ct.get_length(), dodge->size()));
+    auto endpoint = ct.get_position();
+    for (auto d : *dodge) endpoint = endpoint.add_dir(d);
+    assert(!bot::sprint_threat.contains(endpoint));
 }

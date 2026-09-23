@@ -350,9 +350,13 @@ std::optional<std::vector<unswbc::Direction>> kamikaze_sprint(
     unswbc::Controller const& ct, unswbc::Game const& game)
 {
     auto const [width, height] = game.get_map_size();
+#ifdef TEST_SPRINT_HUNTER
+    if (ct.get_length() < 3 || ct.get_length() > 6 || ct.get_unit_count() <= 1) return std::nullopt;
+#else
     if (width * height > 625 || ct.get_unit_count() <= KAMIKAZE_POPULATION || ct.get_id() % 3
         || protect_scorer(ct.get_id(), width, height) || ct.get_length() < 3
         || ct.get_length() > 4 || ct.get_unit_count() <= 1) return std::nullopt;
+#endif
 
     struct Node {
         int estimate;
@@ -375,7 +379,13 @@ std::optional<std::vector<unswbc::Direction>> kamikaze_sprint(
             queue.pop();
             int const steps = static_cast<int>(current.path.size());
             if (current.position == tile.position && steps >= 2) return current.path;
-            if (steps >= std::min(3, ct.get_length() - 1)) continue;
+            if (steps >= std::min(
+#ifdef TEST_SPRINT_HUNTER
+                    4,
+#else
+                    3,
+#endif
+                    ct.get_length() - 1)) continue;
             for (auto direction : directions(steps ? current.path.back() : ct.get_dir())) {
                 auto const facing = steps ? current.path.back() : ct.get_dir();
                 if (direction == facing.get_opposite()) continue;
@@ -400,7 +410,11 @@ std::optional<std::vector<unswbc::Direction>> kamikaze_sprint(
             }
         }
     }
+#ifdef TEST_SPRINT_HUNTER
+    return std::nullopt; // Only verified head kills, not expensive pursuit.
+#else
     return game.get_round_num() < 450 ? chase : std::nullopt;
+#endif
 }
 
 struct Region {
@@ -502,10 +516,52 @@ int safe_exits(unswbc::Controller const& ct, unswbc::Position position,
     return count;
 }
 
-bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction)
+struct SprintThreat {
+    std::array<bool, 64 * 64> cells{};
+    bool contains(unswbc::Position p) const { return cells[p.y * 64 + p.x]; }
+
+    void update(unswbc::Controller const& ct) {
+        cells.fill(false);
+        if (ct.get_length() < 8) return; // Reserve expensive evasions for banked length.
+        for (auto const& tile : ct.get_tiles()) {
+            auto const* enemy = tile.get_dragon();
+            if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) continue;
+            int length = 0;
+            for (auto const& part : ct.get_tiles())
+                length += part.get_dragon() && part.get_dragon()->get_id() == enemy->get_id();
+            std::array<unswbc::Position, 5> path{tile.position};
+            // ponytail: visible fixed obstacles and four steps only; this is a
+            // proven-path threat subset, not a guarantee about unseen attacks.
+            auto visit = [&](auto&& self, unswbc::Direction facing, int depth, int remaining) -> void {
+                if (depth >= 4 || (depth && remaining <= 2)) return;
+                auto const* here = ct.get_tile(path[depth]);
+                if (!here) return;
+                for (auto d : directions(facing)) {
+                    if (d == facing.get_opposite() || !here->get_edge(d).is_passable()
+                        || here->get_edge(d).is_portal()) continue;
+                    auto p = path[depth].add_dir(d);
+                    auto const* next = ct.get_tile(p);
+                    if (!next || std::find(path.begin(), path.begin() + depth + 1, p)
+                        != path.begin() + depth + 1) continue;
+                    if (next->get_dragon() && p != ct.get_position()) continue;
+                    cells[p.y * 64 + p.x] = true;
+                    if (p == ct.get_position()) continue;
+                    path[depth + 1] = p;
+                    self(self, d, depth + 1, remaining - int(depth > 0) + next->has_pearl());
+                }
+            };
+            visit(visit, enemy->get_dir(), 0, std::max(2, length));
+        }
+    }
+};
+
+inline SprintThreat sprint_threat;
+
+bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction, bool avoid_sprints = true)
 {
     if (!safe_step(ct, direction)) return false;
     auto const next = ct.get_position().add_dir(direction);
+    if (avoid_sprints && sprint_threat.contains(next)) return false;
     // Counterfactual one-ply kernel: after we occupy `next`, any visible
     // enemy head one step away can choose a mutual kill later in the round or
     // on its next turn. Treat that response as unsafe for every role; an
@@ -840,6 +896,9 @@ int main()
     int age = 0;
     bool scorer_child = false;
     while (unswbc::update(ct, game)) {
+#ifndef TEST_SPRINT_HUNTER
+        bot::sprint_threat.update(ct);
+#endif
         auto const map = bot::map_kind(ct, game);
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
@@ -864,7 +923,9 @@ int main()
         auto const trap = scorer || kamikaze || attack ? std::nullopt : bot::choke_trap(ct);
         auto const ordered = bot::directions(ct.get_dir());
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
-            [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
+            // A possible sprint is a reason to evade, not to fragment a banked
+            // scorer whenever the threat model covers all one-step moves.
+            [&ct](auto direction) { return bot::traffic_safe_step(ct, direction, false); });
         int const largest_child = ct.get_length() - 2;
         if (escape) {
             ct.make_moves(*escape);
