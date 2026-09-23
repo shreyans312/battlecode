@@ -161,6 +161,9 @@ std::optional<unswbc::Direction> strategic_portal(MapKind map, unswbc::Controlle
 int strategic_split_size(MapKind map, unswbc::Controller const& ct,
                          unswbc::Game const& game, bool scorer_child)
 {
+#ifdef FOUNDER_QUEEN
+    if (ct.get_id() < 2) return 0;
+#endif
     auto const [width, height] = game.get_map_size();
     if (ct.get_unit_count() >= split_population_cap(width, height)) return 0;
     if (freeze_splits(map, game.get_round_num(), ct.get_id())) return 0;
@@ -510,7 +513,13 @@ bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction
     // enemy head one step away can choose a mutual kill later in the round or
     // on its next turn. Treat that response as unsafe for every role; an
     // explicitly profitable worker_attack is executed before this filter.
-    if (!forced_contact_map() || ct.get_length() >= 4) {
+    if (
+#ifdef STRICT_KERNEL
+        true
+#else
+        !forced_contact_map() || ct.get_length() >= 4
+#endif
+    ) {
         for (auto const& tile : ct.get_tiles()) {
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
@@ -689,6 +698,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
 } // namespace bot
 
 #include "tactics.hpp"
+#include "temporal.hpp"
 
 #ifdef STRATEGY_SELF_TEST
 int main()
@@ -832,16 +842,14 @@ int main()
         // A large child born after expansion starts with fresh memory but can
         // infer its scorer role from that first state. v15 detected this role
         // only to stop splitting, then still attacked and yielded its pearls.
-        bool const scorer = scorer_child;
+        bool const scorer = scorer_child
+#ifdef FOUNDER_QUEEN
+            || ct.get_id() < 2
+#endif
+            ;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        // Worker reproduction outranks preserving a length-five body. Spend
-        // sprint length only once a dragon is large enough to be a scorer.
-#ifdef NO_ESCAPE
-        auto const escape = std::optional<std::vector<unswbc::Direction>>{};
-#else
-        auto const escape = ct.get_length() >= 8 ? bot::escape_sprint(ct) : std::nullopt;
-#endif
+        auto const escape = bot::escape_sprint(ct);
         auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
@@ -899,8 +907,12 @@ int main()
                 std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
-            if (!chosen_pearl && !scorer && ct.get_length() <= 4)
+            if (!scorer && ct.get_length() <= 4)
                 planned = harvest.choose(ct, game.get_round_num(), planned);
+#if !defined(FIELD_KERNEL) && !defined(NO_TEMPORAL)
+            if (!scorer && ct.get_length() <= 4)
+                if (auto const timed = bot::temporal_harvest(ct)) planned = *timed;
+#endif
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
 #ifdef BOT_DEBUG

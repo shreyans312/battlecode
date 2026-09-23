@@ -20,4 +20,23 @@ int main() {
     ct.vision.get_tile({6, 4})->dragon_part.reset();
     ct.vision.get_tile({6, 5})->pearl = true;
     assert(harvest.choose(ct, 0, unswbc::Direction::NORTH) == unswbc::Direction::EAST);
+
+    // A food-rich straight lane: exact own-body reconstruction and collection.
+    ct.length = 2;
+    std::vector<unswbc::Tile> tiles;
+    for (int y = 2; y <= 8; ++y) for (int x = 2; x <= 8; ++x)
+        tiles.emplace_back(unswbc::Position{x,y}, std::nullopt, -1);
+    ct.vision = unswbc::Vision(tiles);
+    ct.vision.get_tile({5,5})->dragon_part = ct.head;
+    ct.vision.get_tile({4,5})->dragon_part = unswbc::DragonPart({4,5},20,unswbc::Team::A,unswbc::Direction::EAST,false);
+    ct.vision.get_tile({6,5})->pearl = true;
+    ct.vision.get_tile({7,5})->pearl = true;
+    assert(bot::temporal_harvest(ct) == unswbc::Direction::EAST);
+    ct.vision.get_tile({6,5})->pearl = false;
+    ct.vision.get_tile({7,5})->pearl = false;
+    assert(!bot::temporal_harvest(ct));
+    // Countdown one spawns NEXT turn: do not sit on and destroy the spawn now.
+    ct.vision.get_tile({6,5})->pearl_time = 1;
+    auto const timed = bot::temporal_harvest(ct);
+    assert(timed && *timed != unswbc::Direction::EAST);
 }
