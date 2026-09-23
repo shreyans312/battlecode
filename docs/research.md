@@ -175,3 +175,11 @@ Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org
 - Design one symmetric map each for a cul-de-sac, narrow coil, unknown portal exit, and two-head race.
 - Challenge the scorer hypothesis: describe a map where splitting early should raise final longest length, with a falsifiable threshold.
 - Inspect public top battles for whether leading bots split, sprint, camp countdowns, or deliberately avoid portals; record observations without submitting our candidate.
+
+## v36 excess-population kamikaze - 2026-09-23
+
+- **Mechanism:** on maps of at most 625 tiles, once the team exceeds 48 living dragons, one third of length-3/4 non-scorers uses a 2-3 step A* sprint toward a visible enemy head. A kamikaze never emits a one-step move.
+- **Assumptions:** congestion makes surplus collectors less valuable; the scorer must never be selected; long maps still value distributed collection.
+- **Local result:** 9-7 against v34 across all bundled maps and both colours. Seven maps were unchanged at 1-1; Trophy improved 2-0. No invalid actions occurred. Against v15/v19 on Trophy it matched v34, so this is a non-transitive candidate, not a general upgrade yet.
+- **Promotion threshold:** win the unranked Default Small/Trophy gate against the live reference with no scorer-elimination regression.
+- **Kill criterion:** any long-map activation, invalid sprint, or negative small-map gate.

@@ -436,6 +436,65 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
     return std::nullopt;
 }
 
+constexpr int KAMIKAZE_POPULATION = 48;
+
+std::optional<std::vector<unswbc::Direction>> kamikaze_sprint(
+    unswbc::Controller const& ct, unswbc::Game const& game)
+{
+    auto const [width, height] = game.get_map_size();
+    if (width * height > 625 || ct.get_unit_count() <= KAMIKAZE_POPULATION || ct.get_id() % 3
+        || protect_scorer(ct.get_id(), width, height) || ct.get_length() < 3
+        || ct.get_length() > 4 || ct.get_unit_count() <= 1) return std::nullopt;
+
+    struct Node {
+        int estimate;
+        unswbc::Position position;
+        std::vector<unswbc::Direction> path;
+        bool operator<(Node const& other) const { return estimate > other.estimate; }
+    };
+    std::optional<std::vector<unswbc::Direction>> chase;
+    int best_chase = std::numeric_limits<int>::max();
+    for (auto const& tile : ct.get_tiles()) {
+        auto const* enemy = tile.get_dragon();
+        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()
+            || grid_distance(ct.get_position(), tile.position) <= 1) continue;
+        std::priority_queue<Node> queue;
+        std::unordered_map<unswbc::Position, int, unswbc::PositionHash> distance;
+        queue.push({grid_distance(ct.get_position(), tile.position), ct.get_position(), {}});
+        distance[ct.get_position()] = 0;
+        while (!queue.empty()) {
+            auto current = queue.top();
+            queue.pop();
+            int const steps = static_cast<int>(current.path.size());
+            if (current.position == tile.position && steps >= 2) return current.path;
+            if (steps >= std::min(3, ct.get_length() - 1)) continue;
+            for (auto direction : directions(steps ? current.path.back() : ct.get_dir())) {
+                auto const facing = steps ? current.path.back() : ct.get_dir();
+                if (direction == facing.get_opposite()) continue;
+                auto const* here = ct.get_tile(current.position);
+                if (!here || !here->get_edge(direction).is_passable()
+                    || here->get_edge(direction).is_portal()) continue;
+                auto const next = current.position.add_dir(direction);
+                auto const* destination = ct.get_tile(next);
+                if (!destination) continue;
+                auto const* part = destination->get_dragon();
+                if (part && next != tile.position) continue;
+                int const next_steps = steps + 1;
+                auto [it, inserted] = distance.emplace(next, next_steps);
+                if (!inserted && it->second <= next_steps) continue;
+                it->second = next_steps;
+                auto path = current.path;
+                path.push_back(direction);
+                int const remaining = grid_distance(next, tile.position);
+                if (next_steps >= 2 && remaining + 2 <= grid_distance(ct.get_position(), tile.position)
+                    && remaining < best_chase) best_chase = remaining, chase = path;
+                queue.push({next_steps + remaining, next, std::move(path)});
+            }
+        }
+    }
+    return game.get_round_num() < 450 ? chase : std::nullopt;
+}
+
 struct Region {
     int size = 0;
     bool reaches_vision_edge = false;
@@ -782,6 +841,21 @@ int main()
     controller.vision.get_tile({5, 4})->dragon_part->team = unswbc::Team::A;
     assert(!bot::worker_attack(controller));
 
+    controller.length = 3;
+    controller.unit_count = 49;
+    controller.head.dir = unswbc::Direction::EAST;
+    game.round_num = 100;
+    controller.vision = unswbc::Vision({here, unswbc::Tile({6, 5}),
+        unswbc::Tile({7, 5}, unswbc::DragonPart({7, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, true))});
+    auto const kamikaze = bot::kamikaze_sprint(controller, game);
+    assert(kamikaze && kamikaze->size() == 2);
+    controller.unit_count = 48;
+    assert(!bot::kamikaze_sprint(controller, game));
+    controller.length = 2;
+    controller.unit_count = 2;
+    controller.head.dir = unswbc::Direction::NORTH;
+
     controller.vision = unswbc::Vision({here,
         unswbc::Tile({6, 5}),
         unswbc::Tile({6, 4}, unswbc::DragonPart({6, 4}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true)),
@@ -920,9 +994,10 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
+        auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
+        auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
-        auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
+        auto const trap = scorer || kamikaze || attack ? std::nullopt : bot::choke_trap(ct);
         auto const ordered = bot::directions(ct.get_dir());
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
             [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
@@ -932,6 +1007,11 @@ int main()
             ct.do_split(largest_child);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("escape split");
+#endif
+        } else if (kamikaze) {
+            ct.make_moves(*kamikaze);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("excess kamikaze sprint");
 #endif
         } else if (attack) {
             ct.make_move(*attack);
