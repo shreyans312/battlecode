@@ -2,6 +2,20 @@
 
 Tournament bot for team `!ghaplebaaz`.
 
+## Current release — 2026-09-23
+
+`bots/top_clone` at `3609df0` is v41, active server submission 3116 (website version 32). It passed current-map promotion: 50–4 local portfolio, 4–1 paired online versus v36's 2–3. Fresh maps score only 3–5; do not assume universal strength. [Release evidence and rollback](docs/v41-release.md).
+
+```sh
+c++ -std=c++20 -O2 tools/tactics_check.cpp -o /tmp/bc-check && /tmp/bc-check
+c++ -std=c++20 -O2 bots/top_clone/main.cpp -o /tmp/bc-v41
+../.venv/bin/python tools/bench.py /tmp/bc-v41 /path/to/opponent --maps-dir bots/maps/official --metrics-dir /tmp/bc-results
+```
+
+For real judge pricing, use toolkit >=0.3.13 with `tools/bench.py --sandbox` and source directories. The wrapper prevents the toolkit's header-stale compiler cache from silently testing the wrong bot.
+
+## Earlier foundation opponents
+
 ```sh
 ../.venv/bin/unswbc run bots/maps/arena.map bots/champion bots/starter
 c++ -std=c++20 -O2 -DSTRATEGY_SELF_TEST bots/champion/main.cpp -o /tmp/strategy-test && /tmp/strategy-test

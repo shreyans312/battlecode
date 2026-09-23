@@ -49,4 +49,6 @@ Submission 3109, matches 79064/79065 vs AI 2225: both losses, eliminated at 412/
 
 Prediction: initiated friendly head contacts fall to zero on nonportal maps, early collector losses fall, and round-100 population improves against AI. Counter: opponents can still trap the remaining ally. Kill criterion: portfolio game outcomes regress despite fewer friendly deaths. Test against all nine maps, historical bots and both colors before any promotion.
 
+Follow-up: the zero-contact prediction is confirmed in the two AI online games but NOT universally across local maps. Unknown portal exits and completely packed neighborhoods remain outside this guarantee; the fallback still avoids deliberately reversing into its neck. See `v41-release.md` for the final promotion evidence and fresh-map failures.
+
 The v41 Default Small judge gate reproduces both native elimination wins at rounds 90/92, without invalid actions. Intentional kelp deaths now appear by design; count them separately from illegal output or navigation bugs.

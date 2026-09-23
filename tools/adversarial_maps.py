@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed, untuned held-out fixtures. Format: official docs/map-files.
+"""Symmetric stress fixtures and frozen v41 hold-out maps. Official docs/map-files.
 
 Rotation maps tile (x,y) to (w-1-x,h-1-y), north edge (x,y) to
 (w-1-x,-y mod h), and west edge (x,y) to (-x mod w,h-1-y).
@@ -42,11 +42,17 @@ def generate(name, w, h, gaps, corridors=False, portals=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--suite", choices=("stress", "holdout"), default="stress")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     specs = [("sparse", 28, 20, (80, 240), False, False),
              ("dense", 24, 18, (4, 12), False, False),
              ("corridors", 30, 18, (10, 90), True, False),
              ("portals", 36, 20, (20, 100), False, True)]
+    if args.suite == "holdout":
+        specs = [("new-dense", 32, 22, (7, 19), False, False),
+                 ("new-sparse", 40, 26, (90, 270), False, False),
+                 ("new-corridor", 30, 26, (15, 65), True, False),
+                 ("new-portals", 44, 24, (12, 80), False, True)]
     for name, *spec in specs:
         (args.out / f"{name}.map").write_text(generate(name, *spec))
