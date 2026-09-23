@@ -29,6 +29,7 @@ def summarize(blob):
         bodies[ident] = list(zip(map(int, coords[::2]), map(int, coords[1::2])))
         assert len(bodies[ident]) == int(length)
     deaths = {s: Counter() for s in "AB"}
+    head_contacts = {s: Counter() for s in "AB"}
     indicators = {s: Counter() for s in "AB"}
     splits = Counter()
     visited = {s: set() for s in "AB"}
@@ -92,6 +93,9 @@ def summarize(blob):
             team = teams[e.id]
             death_team = team
             deaths[team][str(e.reason)] += 1
+            if str(e.reason) == "head" and e.id != actor:
+                initiator = teams[actor]
+                head_contacts[initiator]["friendly" if team == initiator else "enemy"] += 1
             length = len(bodies[e.id])
             if length >= 8 or len(bodies) <= 4:
                 important_deaths.append({"round": round_num, "id": e.id, "team": team,
@@ -112,6 +116,7 @@ def summarize(blob):
     assert winner == expected, (winner, final)
     return {"winner": winner, "rounds": round_num + 1, "final": final,
             "deaths": deaths, "splits": splits, "sprint_steps_paid": sprint_steps, "pearls": pearls,
+            "head_contacts_initiated": head_contacts,
             "pearl_sources": pearl_sources,
             "indicators": indicators, "timeline": timelines, "important_deaths": important_deaths}
 

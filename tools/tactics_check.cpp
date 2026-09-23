@@ -39,4 +39,16 @@ int main() {
     ct.vision.get_tile({6,5})->pearl_time = 1;
     auto const timed = bot::temporal_harvest(ct);
     assert(timed && *timed != unswbc::Direction::EAST);
+
+    // Replay 79064, round 38: two kelp edges, own neck, one allied head.
+    // The doomed mover must not kill the otherwise surviving ally as well.
+    ct.head.position = {10,2}; ct.head.dir = unswbc::Direction::EAST; ct.length = 3;
+    auto here = unswbc::Tile({10,2},ct.head);
+    here.get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
+    here.get_edge(unswbc::Direction::EAST).edge_type = unswbc::EdgeType::KELP;
+    ct.vision = unswbc::Vision({here,unswbc::Tile({10,1}),unswbc::Tile({11,2}),
+        unswbc::Tile({9,2},unswbc::DragonPart({9,2},20,unswbc::Team::A,unswbc::Direction::EAST,false)),
+        unswbc::Tile({10,3},unswbc::DragonPart({10,3},10,unswbc::Team::A,unswbc::Direction::NORTH,true))});
+    auto sacrifice = bot::safety_filter(ct,unswbc::Direction::SOUTH);
+    assert(sacrifice == unswbc::Direction::NORTH || sacrifice == unswbc::Direction::EAST);
 }

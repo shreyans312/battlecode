@@ -36,3 +36,17 @@ Experiment commit `c674853` defaults to temporal 8; compile flags above define e
 **FACT:** toolkit 0.3.13 `unswbc/clangtool.py:145–148` hashes compilable `.cpp/.cc/.c` bytes only, not included headers. A header-only horizon change reused the old eight-turn WASM. The first `temporal16-judge` run is INVALID as evidence about temporal 16.
 
 `tools/bench.py --sandbox` now stages both bots under directory names containing hashes of all non-hidden source files. This invalidates the compiler cache after header edits without altering official compiler flags or metering. A runnable self-test changes only a header and checks the namespace changes. The fresh build reproduces native Default Small wins at rounds 115/233, zero invalid actions, max 8.8M/100M points. Do not use direct cached `unswbc run --sandbox` after header-only edits without this workaround or a fresh cache.
+
+Schooltime both colors also reproduces native wins, longest 104–33 and 91–50. Candidate max 36.4M/100M points, no invalid actions. UBSan and assert checks pass.
+
+## Online temporal16 result and next causal experiment
+
+Submission 3109, matches 79064/79065 vs AI 2225: both losses, eliminated at 412/371. Default Small improves round-50 population from v37's 3 to 7, versus enemy 10. Total collection rises 28→58; spawned collection 20→45. Devil collection 64→125, spawned 48→74. These do not satisfy the game-outcome objective. v36 remains active.
+
+**FACT:** replay 79064 round 38, dragon 0 at (10,2), length 3, has north/east kelp, west own neck and south friendly head 10. It moves south and kills BOTH allies. Rounds 84 and 88 repeat the same geometry. Three friendly head pairs die in this game; ten in Devil 79065. These are not enemy attacks. The opponent has zero friendly head pairs in these two games.
+
+**HYPOTHESIS v41: team-survival fallback.** When there is no threat-safe move, prefer any genuinely collision-free move; then an unknown portal; if all known moves are fatal, prefer an enemy head, then dying alone, never knowingly kill an ally when a solitary death is available. This is a conditional congestion sacrifice, not a profitable death factory. A fixture reproduces round 38 and requires a kelp choice instead of the friendly head. Only the shared `safety_filter` changes; splitting, harvesting and normal movement remain unchanged.
+
+Prediction: initiated friendly head contacts fall to zero on nonportal maps, early collector losses fall, and round-100 population improves against AI. Counter: opponents can still trap the remaining ally. Kill criterion: portfolio game outcomes regress despite fewer friendly deaths. Test against all nine maps, historical bots and both colors before any promotion.
+
+The v41 Default Small judge gate reproduces both native elimination wins at rounds 90/92, without invalid actions. Intentional kelp deaths now appear by design; count them separately from illegal output or navigation bugs.

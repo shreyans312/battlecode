@@ -559,6 +559,27 @@ unswbc::Direction safety_filter(unswbc::Controller const& ct, unswbc::Direction 
             best_cost = cost;
         }
     }
+    if (best_cost != std::numeric_limits<int>::max()) return best;
+    // A predicted enemy reply is uncertain; an occupied destination is not.
+    if (safe_step(ct, planned)) return planned;
+    for (auto d : directions(ct.get_dir())) if (safe_step(ct, d)) return d;
+    auto const* here = ct.get_tile(ct.get_position());
+    if (!here) return planned;
+    for (auto d : directions(ct.get_dir()))
+        if (d != ct.get_dir().get_opposite() && here->get_edge(d).is_portal()) return d;
+    // Every known exit is fatal. Taking an enemy with us is useful; taking a
+    // friendly head is worse than dying alone against kelp or a body.
+    for (auto d : directions(ct.get_dir())) {
+        auto const* tile = ct.get_tile(ct.get_position().add_dir(d));
+        auto const* part = tile ? tile->get_dragon() : nullptr;
+        if (here->get_edge(d).is_passable() && part && part->is_head() && part->get_team() != ct.get_team()) return d;
+    }
+    for (auto d : directions(ct.get_dir())) {
+        if (d == ct.get_dir().get_opposite()) continue;
+        auto const* tile = ct.get_tile(ct.get_position().add_dir(d));
+        auto const* part = tile ? tile->get_dragon() : nullptr;
+        if (!here->get_edge(d).is_passable() || !part || !part->is_head() || part->get_team() != ct.get_team()) return d;
+    }
     return best;
 }
 
