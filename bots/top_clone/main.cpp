@@ -271,98 +271,6 @@ std::optional<unswbc::Direction> school_route(unswbc::Controller const& ct, unsw
     return std::nullopt;
 }
 
-// A two-round local claim. It may be intercepted or forged, so it only breaks
-// ties between currently visible pearls and never overrides movement safety.
-std::uint32_t claim_message(unswbc::Position p, int round, int id, unswbc::Team team)
-{
-    return (std::uint32_t(team == unswbc::Team::A ? 12 : 13) << 28)
-        | (std::uint32_t(id & 127) << 21) | (std::uint32_t(round & 511) << 12)
-        | (std::uint32_t(p.y) << 6) | std::uint32_t(p.x);
-}
-
-struct PearlClaim {
-    std::optional<unswbc::Position> target;
-    int expires = -1;
-
-    void receive(unswbc::Controller const& ct, unswbc::Game const& game)
-    {
-        int const round = game.get_round_num();
-        if (round > expires) target.reset();
-        for (auto message : ct.get_sonar_messages()) {
-            if ((message >> 28) != (ct.get_team() == unswbc::Team::A ? 12u : 13u)) continue;
-            if (((message >> 21) & 127) == unsigned(ct.get_id() & 127)) continue;
-            int const age = (round - int((message >> 12) & 511) + 512) % 512;
-            unswbc::Position p{int(message & 63), int((message >> 6) & 63)};
-            auto const* visible = ct.get_tile(p);
-            if (age > 2 || !p.is_in_map() || (visible && !visible->has_pearl())) continue;
-            target = p;
-            expires = round - age + 2;
-        }
-        if (target) {
-            auto const* visible = ct.get_tile(*target);
-            if (visible && !visible->has_pearl()) target.reset();
-        }
-    }
-};
-
-// Reproducible pseudorandom risk: no clock, entropy source or shared memory.
-std::uint32_t portal_roll(int id, int round)
-{
-    std::uint32_t x = std::uint32_t(id) * 0x9e3779b9u ^ std::uint32_t(round) * 0x85ebca6bu;
-    x ^= x >> 16;
-    x *= 0x7feb352du;
-    x ^= x >> 15;
-    x *= 0x846ca68bu;
-    x ^= x >> 16;
-    return x % 100;
-}
-
-struct PortalScout {
-    int previous_length = -1;
-    int last_growth = 0;
-    int last_crossing = -1000;
-    std::unordered_set<int> explored;
-
-    void observe(unswbc::Controller const& ct, int round)
-    {
-        if (previous_length < 0 || ct.get_length() > previous_length) last_growth = round;
-        previous_length = ct.get_length();
-    }
-
-    std::optional<unswbc::Direction> choose(unswbc::Controller const& ct, unswbc::Game const& game,
-        unsigned roll)
-    {
-        auto const [width, height] = game.get_map_size();
-        int const round = game.get_round_num();
-        if (protect_scorer(ct.get_id(), width, height) || ct.get_length() > 3
-            || ct.get_unit_count() < 3 || round - last_crossing < 32)
-            return std::nullopt;
-        if (roll >= (round - last_growth >= 12 ? 25u : 5u)) return std::nullopt;
-        auto const* here = ct.get_tile(ct.get_position());
-        if (!here) return std::nullopt;
-        for (auto direction : unswbc::Direction::get_direction_list()) {
-            auto const& edge = here->get_edge(direction);
-            int const id = edge.get_portal_id();
-            if (!edge.is_portal() || id < 0 || explored.contains(id)) continue;
-            bool occupied_exit = false;
-            // Matching direction represents each physical edge only once.
-            for (auto const& tile : ct.get_tiles()) {
-                if (tile.position == ct.get_position()) continue;
-                auto const& other = tile.get_edge(direction);
-                if (!other.is_portal() || other.get_portal_id() != id) continue;
-                auto const* exit = ct.get_tile(tile.position.add_dir(direction));
-                if (exit && exit->get_dragon()) occupied_exit = true;
-            }
-            if (occupied_exit) continue;
-            // ponytail: an unseen exit is an explicit scout risk, not a safe route.
-            // One try per portal ID; add reusable portal routing after evidence.
-            explored.insert(id);
-            last_crossing = round;
-            return direction;
-        }
-        return std::nullopt;
-    }
-};
 
 struct Exploration {
     std::array<int, 64 * 64> last_visit{};
@@ -607,13 +515,6 @@ bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
                 && grid_distance(next, tile.position) <= 1) {
-#if defined(TACTIC) && (TACTIC == 7 || TACTIC == 8)
-                bool attack_edge = false;
-                for (auto d : unswbc::Direction::get_direction_list())
-                    if (tile.position.add_dir(d) == next && tile.get_edge(d).is_passable()
-                        && !tile.get_edge(d).is_portal()) attack_edge = true;
-                if (!attack_edge) continue;
-#endif
                 return false;
             }
         }
@@ -879,50 +780,6 @@ int main()
     controller.unit_count = 2;
     assert(bot::choke_trap(controller) == unswbc::Direction::EAST);
 
-    bot::PortalScout scout;
-    controller.vision = unswbc::Vision({here, north});
-    controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH) =
-        unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
-    controller.unit_count = 3;
-    game.round_num = 1;
-    scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, 5));
-    int risk5 = 0, risk25 = 0;
-    for (int seed = 0; seed < 10000; ++seed) {
-        auto roll = bot::portal_roll(seed, 100);
-        assert(roll < 100 && roll == bot::portal_roll(seed, 100));
-        risk5 += roll < 5;
-        risk25 += roll < 25;
-    }
-    assert(risk5 > 400 && risk5 < 600 && risk25 > 2300 && risk25 < 2700);
-    game.round_num = 13;
-    controller.unit_count = 1;
-    assert(!scout.choose(controller, game, 0));
-    controller.unit_count = 3;
-    controller.length = 4;
-    assert(!scout.choose(controller, game, 0));
-    controller.length = 2;
-    assert(!scout.choose(controller, game, 25));
-    assert(scout.choose(controller, game, 24) == unswbc::Direction::NORTH);
-    game.round_num = 45;
-    assert(!scout.choose(controller, game, 0)); // Do not loop through the same portal.
-    scout.explored.clear();
-    controller.length = 3;
-    scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, 5)); // Growth restores the lower risk rate.
-    game.round_num = 57;
-    auto partner = unswbc::Tile({1, 1});
-    partner.get_edge(unswbc::Direction::NORTH) = unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
-    controller.vision = unswbc::Vision({*controller.vision.get_tile({5, 5}), north, partner,
-        unswbc::Tile({1, 0}, unswbc::DragonPart({1, 0}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true))});
-    assert(!scout.choose(controller, game, 0));
-    controller.vision.get_tile({1, 0})->dragon_part.reset();
-    assert(scout.choose(controller, game, 0) == unswbc::Direction::NORTH);
-    scout.explored.clear();
-    assert(!scout.choose(controller, game, 0)); // Cooldown also limits different portals.
-    game.width = game.height = 32;
-    game.round_num = 100;
-    assert(!scout.choose(controller, game, 0)); // Initial scorer is protected.
     controller.vision = unswbc::Vision({here, north, unswbc::Tile({6, 5})});
     bot::Exploration exploration;
     assert(!exploration.update(controller, 1, true));
@@ -943,34 +800,6 @@ int main()
     assert(bot::choose_move(controller, nullptr, std::nullopt, nullptr, false)
         == unswbc::Direction::NORTH); // The protected scorer keeps first choice.
 
-    game.round_num = 100;
-    controller.vision = unswbc::Vision({here,
-        unswbc::Tile({5, 4}, std::nullopt, 0, true),
-        unswbc::Tile({6, 5}, std::nullopt, 0, true)});
-    controller.sonar_messages = {bot::claim_message({5, 4}, 100, 2, unswbc::Team::A)};
-    bot::PearlClaim claim;
-    claim.receive(controller, game);
-    assert(claim.target == unswbc::Position(5, 4) && claim.expires == 102);
-    std::optional<unswbc::Position> chosen;
-    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::EAST);
-    assert(chosen == unswbc::Position(6, 5));
-    controller.vision.get_tile({6, 5})->pearl = false;
-    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::NORTH);
-    assert(chosen == unswbc::Position(5, 4)); // Never abandon the only visible pearl.
-    game.round_num = 103;
-    claim.receive(controller, game);
-    assert(!claim.target);
-    game.round_num = 100;
-    controller.sonar_messages = {
-        bot::claim_message({5, 4}, 100, 2, unswbc::Team::B),
-        bot::claim_message({5, 4}, 100, 0, unswbc::Team::A),
-        bot::claim_message({5, 4}, 101, 2, unswbc::Team::A),
-        bot::claim_message({63, 4}, 100, 2, unswbc::Team::A)};
-    claim.receive(controller, game);
-    assert(!claim.target);
-    controller.sonar_messages = {bot::claim_message({6, 5}, 100, 2, unswbc::Team::A)};
-    claim.receive(controller, game);
-    assert(!claim.target); // Locally consumed claims are ignored.
     game.width = 60;
     game.height = 40;
     controller.head.position = {23, 3};
@@ -1006,8 +835,7 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        auto const hunt = TACTIC == 1 ? bot::head_hunt(ct, scorer) : std::nullopt;
-        auto const escape = TACTIC == 2 || TACTIC == 6 || TACTIC == 7 ? bot::escape_sprint(ct) : std::nullopt;
+        auto const escape = bot::escape_sprint(ct);
         auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
@@ -1016,10 +844,10 @@ int main()
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
             [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
         int const largest_child = ct.get_length() - 2;
-        if (hunt || escape) {
-            ct.make_moves(hunt ? *hunt : *escape);
+        if (escape) {
+            ct.make_moves(*escape);
 #ifdef BOT_DEBUG
-            ct.set_indicator_string(hunt ? "hunt visible scorer" : "sprint escape");
+            ct.set_indicator_string("sprint escape");
 #endif
         } else if (!any_safe && bot::can_split(ct.get_length(), largest_child,
                                        ct.get_unit_count(), game.get_unit_limit())) {
@@ -1043,7 +871,7 @@ int main()
             ct.set_indicator_string("choke trap");
 #endif
         } else if (auto const split = bot::strategic_split_size(map, ct, game, scorer_child);
-                   ct.can_split(split) && !((TACTIC == 3 || TACTIC == 6 || TACTIC == 7) && game.get_round_num() >= 400 && ct.get_unit_count() >= 4)) {
+                   ct.can_split(split) && !(game.get_round_num() >= 400 && ct.get_unit_count() >= 4)) {
             ct.do_split(split);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");
@@ -1065,7 +893,7 @@ int main()
                 std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
-            if (TACTIC == 4 || ((TACTIC == 5 || TACTIC == 6 || TACTIC == 7) && !scorer && ct.get_length() <= 4))
+            if (!scorer && ct.get_length() <= 4)
                 planned = harvest.choose(ct, game.get_round_num(), planned);
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);

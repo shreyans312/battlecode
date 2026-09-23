@@ -1,12 +1,5 @@
 #pragma once
 
-// Independent experiments: 1 = hunt valuable heads, 2 = sprint out of danger,
-// 3 = bank late growth, 4 = harvest/coverage, 5 = short-worker harvest,
-// 6 = short-worker harvest + escape + banking. Mode 0 reproduces v36.
-// 7 = combined + edge-aware threat; 8 = edge-aware threat alone.
-#ifndef TACTIC
-#define TACTIC 6
-#endif
 
 namespace bot {
 
@@ -90,64 +83,6 @@ struct HarvestKernel {
     }
 };
 
-// Other dragons cannot move during our sprint. An occupied enemy head reached
-// through an otherwise empty visible path is a certain mutual kill, not a
-// prediction of its next move. Body counts are lower bounds outside vision.
-std::optional<std::vector<unswbc::Direction>> head_hunt(
-    unswbc::Controller const& ct, bool scorer)
-{
-    if (scorer || ct.get_unit_count() < 4 || ct.get_length() > 8) return std::nullopt;
-    std::optional<std::vector<unswbc::Direction>> best;
-    int best_gain = 2;
-    for (auto const& tile : ct.get_tiles()) {
-        auto const* enemy = tile.get_dragon();
-        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()) continue;
-        int length = 0;
-        for (auto const& t : ct.get_tiles()) {
-            auto const* part = t.get_dragon();
-            length += part && part->get_id() == enemy->get_id();
-        }
-        int const gain = length - ct.get_length();
-        if (length < 6 || gain <= best_gain) continue;
-        struct Node {
-            int estimate, length;
-            unswbc::Position position;
-            std::vector<unswbc::Direction> path;
-            bool operator<(Node const& other) const { return estimate > other.estimate; }
-        };
-        std::priority_queue<Node> queue;
-        queue.push({grid_distance(ct.get_position(), tile.position), ct.get_length(), ct.get_position(), {}});
-        std::unordered_map<unswbc::Position, int, unswbc::PositionHash> visited;
-        while (!queue.empty()) {
-            auto n = queue.top(); queue.pop();
-            if (n.position == tile.position) { best = n.path; best_gain = gain; break; }
-            if (n.path.size() >= 6 || (!n.path.empty() && n.length <= 2)) continue;
-            auto const facing = n.path.empty() ? ct.get_dir() : n.path.back();
-            auto const* here = ct.get_tile(n.position);
-            if (!here) continue;
-            for (auto d : directions(facing)) {
-                if (d == facing.get_opposite() || !here->get_edge(d).is_passable()
-                    || here->get_edge(d).is_portal()) continue;
-                auto const p = n.position.add_dir(d);
-                auto const* dest = ct.get_tile(p);
-                if (!dest || (dest->get_dragon() && p != tile.position)) continue;
-                auto previous = ct.get_position();
-                bool repeated = p == previous;
-                for (auto step : n.path) { previous = previous.add_dir(step); repeated |= p == previous; }
-                if (repeated) continue;
-                int const remaining = n.length + dest->has_pearl() - !n.path.empty();
-                // Dominance by remaining length; bounded A* may miss a detour
-                // through pearls, but never assumes an unobserved pearl exists.
-                auto [it, fresh] = visited.emplace(p, remaining);
-                if (!fresh && it->second >= remaining) continue;
-                it->second = remaining;
-                auto path = n.path; path.push_back(d);
-                queue.push({int(path.size()) + grid_distance(p, tile.position), remaining, p, std::move(path)});
-            }
-        }
-    }
-    return best;
-}
 
 std::optional<std::vector<unswbc::Direction>> escape_sprint(unswbc::Controller const& ct)
 {
