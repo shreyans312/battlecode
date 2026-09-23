@@ -183,3 +183,4 @@ Research anchors: [PSRO and empirical game-theoretic analysis](https://arxiv.org
 - **Local result:** 9-7 against v34 across all bundled maps and both colours. Seven maps were unchanged at 1-1; Trophy improved 2-0. No invalid actions occurred. Against v15/v19 on Trophy it matched v34, so this is a non-transitive candidate, not a general upgrade yet.
 - **Promotion threshold:** win the unranked Default Small/Trophy gate against the live reference with no scorer-elimination regression.
 - **Kill criterion:** any long-map activation, invalid sprint, or negative small-map gate.
+- **Official gate:** battle 75957 beat 1619-Elo Candiru 2-0 on Default Small and Trophy, unranked. Server v29 (`v36-excess-kamikaze`) was therefore retained active.
