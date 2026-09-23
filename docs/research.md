@@ -88,6 +88,8 @@ Cross-play against v30 was exactly 8–8 with identical per-colour outcomes and 
 
 Combined v35 cross-play against live-proven v34 was again exactly 8–8 with identical rounds and death totals for each colour on every map. Thus reconstruction remains passive while retaining the map-size split policy.
 
+The first server build failed before round-1 actions on every map: all four starting dragons died from no valid action. The large reconstruction array had been allocated on the C++ stack. It is now static per process (still private per dragon), removing the judge-only stack risk; this fix requires a fresh full judge gate before activation.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.

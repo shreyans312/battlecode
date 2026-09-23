@@ -998,7 +998,7 @@ int main()
 {
     auto [ct, game] = unswbc::init();
     bot::Exploration exploration;
-    bot::MapMemory map_memory;
+    static bot::MapMemory map_memory;
     int last_portal = -1000;
     int age = 0;
     bool scorer_child = false;
