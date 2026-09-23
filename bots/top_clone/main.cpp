@@ -890,10 +890,8 @@ int main()
     int last_portal = -1000;
     int age = 0;
     bool scorer_child = false;
-    bot::PearlClaim claim;
     while (unswbc::update(ct, game)) {
         auto const map = bot::map_kind(ct, game);
-        if (map == bot::MapKind::DEFAULT_MAP) claim.receive(ct, game);
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
             && ct.get_length() > 2) scorer_child = true;
@@ -952,14 +950,11 @@ int main()
             }
             std::optional<unswbc::Position> chosen_pearl;
             auto planned = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
-                claim.target, &chosen_pearl, !scorer, target);
+                std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
-            if (map == bot::MapKind::DEFAULT_MAP && chosen_pearl && ct.get_unit_count() > 1)
-                ct.send_sonar(bot::claim_message(*chosen_pearl, game.get_round_num(),
-                    ct.get_id(), ct.get_team()));
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
             ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value)
