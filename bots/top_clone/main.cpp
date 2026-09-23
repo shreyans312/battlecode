@@ -344,27 +344,64 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
     return std::nullopt;
 }
 
-constexpr int SPRINT_EXCHANGE_K = 1;
 #ifndef SPRINT_POLICY
 #define SPRINT_POLICY 0
 #endif
+#ifndef SPRINT_TARGET_WEIGHT
+#define SPRINT_TARGET_WEIGHT 1.0
+#endif
+#ifndef SPRINT_OWN_WEIGHT
+#define SPRINT_OWN_WEIGHT 1.0
+#endif
+#ifndef SPRINT_SUPPORT_WEIGHT
+#define SPRINT_SUPPORT_WEIGHT 2.0
+#endif
+#ifndef SPRINT_THRESHOLD
+#define SPRINT_THRESHOLD 1.0
+#endif
+#ifndef SPRINT_MIN_RATIO
+#define SPRINT_MIN_RATIO 0.75
+#endif
+#ifndef SPRINT_TARGET_BONUS
+#define SPRINT_TARGET_BONUS 0.0
+#endif
+#ifndef SPRINT_DISTANCE_PENALTY
+#define SPRINT_DISTANCE_PENALTY 0.01
+#endif
+#ifndef SPRINT_PEARL_BONUS
+#define SPRINT_PEARL_BONUS 0.0
+#endif
+#ifndef SPRINT_LOWER_ID_BONUS
+#define SPRINT_LOWER_ID_BONUS 0.0
+#endif
+#ifndef SPRINT_MAX_STEPS
+#define SPRINT_MAX_STEPS 6
+#endif
+#ifndef SPRINT_MAX_OWN_LENGTH
+#define SPRINT_MAX_OWN_LENGTH 8
+#endif
+#ifndef SPRINT_SUPPORT_RADIUS
+#define SPRINT_SUPPORT_RADIUS 3
+#endif
 
-constexpr int sprint_score(int policy, int own_length, int target_length,
-                           int later_friends, int later_enemies)
+constexpr double sprint_score(int policy, int own_length, int target_length,
+                              int later_friends, int later_enemies)
 {
     int const support = later_friends - later_enemies;
-    if (policy == 1) return 4 * (target_length + 2 * support) - 3 * own_length;
-    if (policy == 2)
-        return 4 * target_length < 3 * own_length ? -1000
-             : target_length - own_length + support;
-    return target_length - own_length + 2 * support;
+    if (policy == 1)
+        return (SPRINT_TARGET_WEIGHT * target_length + SPRINT_SUPPORT_WEIGHT * support)
+            / (SPRINT_OWN_WEIGHT * own_length);
+    return SPRINT_TARGET_WEIGHT * target_length - SPRINT_OWN_WEIGHT * own_length
+        + SPRINT_SUPPORT_WEIGHT * support;
 }
 
 constexpr bool sprint_worthwhile(int policy, int own_length, int target_length,
                                  int later_friends, int later_enemies)
 {
-    int const score = sprint_score(policy, own_length, target_length, later_friends, later_enemies);
-    return score >= (policy == 0 ? SPRINT_EXCHANGE_K : 0);
+    if (policy == 2 && static_cast<double>(target_length) / own_length < SPRINT_MIN_RATIO)
+        return false;
+    return sprint_score(policy, own_length, target_length, later_friends, later_enemies)
+        >= SPRINT_THRESHOLD;
 }
 
 std::optional<std::vector<unswbc::Direction>> calculated_sprint(
@@ -372,7 +409,7 @@ std::optional<std::vector<unswbc::Direction>> calculated_sprint(
 {
     auto const [width, height] = game.get_map_size();
     if (ct.get_unit_count() <= 1 || protect_scorer(ct.get_id(), width, height)
-        || ct.get_length() < 3 || ct.get_length() > 8) return std::nullopt;
+        || ct.get_length() < 3 || ct.get_length() > SPRINT_MAX_OWN_LENGTH) return std::nullopt;
 
     struct State {
         unswbc::Position p;
@@ -384,11 +421,11 @@ std::optional<std::vector<unswbc::Direction>> calculated_sprint(
     std::queue<State> queue;
     queue.push({ct.get_position(), ct.get_dir(), ct.get_length(), 0, {}, {ct.get_position()}});
     std::optional<std::vector<unswbc::Direction>> best;
-    std::tuple<int, int, int, int> best_rank{-1000, -1000, -1000, -1000};
+    std::tuple<double, int, int, int> best_rank{-1000, -1000, -1000, -1000};
     while (!queue.empty()) {
         auto state = std::move(queue.front());
         queue.pop();
-        if (state.path.size() >= 6) continue;
+        if (state.path.size() >= SPRINT_MAX_STEPS) continue;
         auto const* here = ct.get_tile(state.p);
         if (!here) continue;
         for (auto direction : directions(state.facing)) {
@@ -414,17 +451,20 @@ std::optional<std::vector<unswbc::Direction>> calculated_sprint(
                     target_length += seen && seen->get_id() == part->get_id();
                     if (!seen || !seen->is_head() || seen->get_id() == part->get_id()
                         || seen->get_id() <= ct.get_id()
-                        || grid_distance(tile.position, next) > 3) continue;
+                        || grid_distance(tile.position, next) > SPRINT_SUPPORT_RADIUS) continue;
                     (seen->get_team() == ct.get_team() ? later_friends : later_enemies)++;
                 }
-                int const exchange = sprint_score(SPRINT_POLICY, ct.get_length(), target_length,
-                                                  later_friends, later_enemies);
+                double const exchange = sprint_score(SPRINT_POLICY, ct.get_length(), target_length,
+                                                     later_friends, later_enemies);
                 auto path = state.path;
                 path.push_back(direction);
                 // Pearls may fund an otherwise impossible kill, but consuming
                 // one before dying is not itself a benefit. Prefer the shortest
                 // legal kill, then the route that burns fewer pearls.
-                auto rank = std::tuple(exchange, target_length,
+                double const heuristic = exchange + SPRINT_TARGET_BONUS * target_length
+                    - SPRINT_DISTANCE_PENALTY * path.size() + SPRINT_PEARL_BONUS * state.pearls
+                    + SPRINT_LOWER_ID_BONUS * (part->get_id() < ct.get_id());
+                auto rank = std::tuple(heuristic, target_length,
                                        -static_cast<int>(path.size()), -state.pearls);
                 if (sprint_worthwhile(SPRINT_POLICY, ct.get_length(), target_length,
                                       later_friends, later_enemies) && rank > best_rank)
@@ -770,7 +810,7 @@ int main()
     static_assert(!bot::protect_scorer(0, 16, 16));
     static_assert(bot::sprint_worthwhile(0, 3, 2, 1, 0));
     static_assert(!bot::sprint_worthwhile(0, 3, 2, 0, 0));
-    static_assert(bot::sprint_worthwhile(1, 4, 3, 0, 0));
+    static_assert(bot::sprint_worthwhile(1, 4, 4, 0, 0));
     static_assert(!bot::sprint_worthwhile(2, 4, 2, 2, 0)); // Ratio gate still rejects a cheap target.
     static_assert(bot::scorer_stride(bot::MapKind::DEFAULT_MAP, 349, 55) == 10);
     static_assert(bot::scorer_stride(bot::MapKind::DEFAULT_MAP, 350, 1) == 5);
