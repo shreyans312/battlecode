@@ -74,6 +74,12 @@ Evidence: the phase policy won official unranked match 57245 against Candiru by 
 
 The sonar claim variant is rejected. Against the same Candiru submission, map, and colour, official match 68576 reversed the phase-policy win into a 12–148 loss. By round 200 our living population fell from 26 in the no-sonar match to 11, and successful splits fell from 51 to 22. It sent 516 pings, over-separated collectors, and starved reproduction. Its 4–0 local result was an opponent-overfit false positive. Keep the protocol self-test, but do not call it in competitive play.
 
+## Structural map memory and A* - 2026-09-23
+
+Each dragon now records only persistent map structure from its 7×7 observations: which coordinates have been seen and which cardinal edges are confirmed ordinary passages. Pearls, countdowns, and dragon bodies are deliberately not stored. When local exploration stalls, A* routes over the learned graph to the nearest tile bordering unseen space. Portals remain excluded because their exits require separate paired-edge memory. Split children correctly start with an empty map because program memory is not inherited.
+
+The 7×7 survival flood-fill remains unchanged: it answers reachable-area questions and visits at most 49 visible tiles, whereas A* is used only for long-range goal routing. Local cross-play was 12–4 versus v30, 12–4 versus v19, and 11–5 versus v17 and v15 (46–18 aggregate). No wall or no-valid-action deaths occurred. This is sufficient for an official unranked gate, not ranked activation.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.

@@ -371,6 +371,102 @@ struct Exploration {
     }
 };
 
+int grid_distance(unswbc::Position a, unswbc::Position b);
+
+struct StructureMemory {
+    struct Cell {
+        int seen = -1;
+        unsigned known_edges = 0;
+        unsigned open_edges = 0;
+    };
+    std::array<Cell, 64 * 64> cells{};
+
+    void observe(unswbc::Controller const& ct, unswbc::Game const& game)
+    {
+        int const round = game.get_round_num();
+        for (auto const& tile : ct.get_tiles()) {
+            auto& cell = cells[tile.position.y * 64 + tile.position.x];
+            cell.seen = round;
+            auto const directions = unswbc::Direction::get_direction_list();
+            for (std::size_t i = 0; i < directions.size(); ++i) {
+                auto const& edge = tile.get_edge(directions[i]);
+                cell.known_edges |= 1u << i;
+                if (edge.is_passable() && !edge.is_portal()) cell.open_edges |= 1u << i;
+                else cell.open_edges &= ~(1u << i);
+            }
+        }
+    }
+
+    std::optional<unswbc::Position> frontier(unswbc::Controller const& ct,
+        unswbc::Game const& game) const
+    {
+        auto const [width, height] = game.get_map_size();
+        std::optional<unswbc::Position> best;
+        std::pair<int, int> best_score{std::numeric_limits<int>::max(), 0};
+        auto const directions = unswbc::Direction::get_direction_list();
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+            auto const& cell = cells[y * 64 + x];
+            if (cell.seen < 0) continue;
+            unswbc::Position const p{x, y};
+            bool is_frontier = false;
+            for (std::size_t i = 0; i < directions.size(); ++i)
+                if ((cell.open_edges & (1u << i))
+                    && cells[p.add_dir(directions[i]).y * 64 + p.add_dir(directions[i]).x].seen < 0)
+                    is_frontier = true;
+            if (!is_frontier) continue;
+            std::pair const score{grid_distance(ct.get_position(), p), -cell.seen};
+            if (score < best_score) best_score = score, best = p;
+        }
+        return best;
+    }
+
+    std::optional<unswbc::Direction> route(unswbc::Controller const& ct,
+        unswbc::Position goal) const
+    {
+        struct Node {
+            int estimate;
+            int distance;
+            unswbc::Position position;
+            unswbc::Direction first;
+            bool operator<(Node const& other) const { return estimate > other.estimate; }
+        };
+        std::priority_queue<Node> queue;
+        std::array<int, 64 * 64> distances;
+        distances.fill(std::numeric_limits<int>::max());
+        auto const start = ct.get_position();
+        distances[start.y * 64 + start.x] = 0;
+        auto const directions = unswbc::Direction::get_direction_list();
+        for (std::size_t i = 0; i < directions.size(); ++i) {
+            auto const& start_cell = cells[start.y * 64 + start.x];
+            if (!(start_cell.known_edges & start_cell.open_edges & (1u << i))) continue;
+            auto const next = start.add_dir(directions[i]);
+            auto const* visible = ct.get_tile(next);
+            if (visible && visible->get_dragon()) continue;
+            distances[next.y * 64 + next.x] = 1;
+            queue.push({1 + grid_distance(next, goal), 1, next, directions[i]});
+        }
+        while (!queue.empty()) {
+            auto const current = queue.top();
+            queue.pop();
+            if (current.distance != distances[current.position.y * 64 + current.position.x]) continue;
+            if (current.position == goal) return current.first;
+            auto const& cell = cells[current.position.y * 64 + current.position.x];
+            for (std::size_t i = 0; i < directions.size(); ++i) {
+                if (!(cell.known_edges & cell.open_edges & (1u << i))) continue;
+                auto const next = current.position.add_dir(directions[i]);
+                auto const* visible = ct.get_tile(next);
+                if (visible && visible->get_dragon()) continue;
+                int const distance = current.distance + 1;
+                int& known_distance = distances[next.y * 64 + next.x];
+                if (distance >= known_distance) continue;
+                known_distance = distance;
+                queue.push({distance + grid_distance(next, goal), distance, next, current.first});
+            }
+        }
+        return std::nullopt;
+    }
+};
+
 int grid_distance(unswbc::Position a, unswbc::Position b)
 {
     auto const [width, height] = unswbc::game->get_map_size();
@@ -828,6 +924,7 @@ int main()
     assert(!scout.choose(controller, game, 0)); // Initial scorer is protected.
     controller.vision = unswbc::Vision({here, north, unswbc::Tile({6, 5})});
     bot::Exploration exploration;
+    bot::StructureMemory structure;
     assert(!exploration.update(controller, 1, true));
     assert(exploration.update(controller, 9, true));
     assert(!exploration.update(controller, 10, false));
@@ -836,6 +933,9 @@ int main()
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::EAST);
     controller.vision.get_tile({5, 4})->pearl = true;
     assert(bot::choose_move(controller, &exploration.last_visit) == unswbc::Direction::NORTH);
+    game.round_num = 100;
+    structure.observe(controller, game);
+    assert(structure.route(controller, {6, 5}) == unswbc::Direction::EAST);
 
     controller.vision = unswbc::Vision({here,
         unswbc::Tile({5, 4}), unswbc::Tile({5, 3}, std::nullopt, 0, true),
@@ -887,11 +987,13 @@ int main()
 {
     auto [ct, game] = unswbc::init();
     bot::Exploration exploration;
+    bot::StructureMemory structure;
     int last_portal = -1000;
     int age = 0;
     bool scorer_child = false;
     while (unswbc::update(ct, game)) {
         auto const map = bot::map_kind(ct, game);
+        structure.observe(ct, game);
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
             && ct.get_length() > 2) scorer_child = true;
@@ -908,6 +1010,7 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
+        auto const frontier = explore ? structure.frontier(ct, game) : std::nullopt;
         auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
         auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
@@ -951,6 +1054,8 @@ int main()
             std::optional<unswbc::Position> chosen_pearl;
             auto planned = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
                 std::nullopt, &chosen_pearl, !scorer, target);
+            if (!chosen_pearl && explore && frontier)
+                if (auto const route = structure.route(ct, *frontier)) planned = *route;
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             auto const move = bot::safety_filter(ct, planned);
