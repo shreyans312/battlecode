@@ -66,6 +66,12 @@ Not yet implemented/measured: pearl-spawn racing sprints, and any cross-play evi
 
 Preserve at least one dragon; then protect and grow one scorer. On maps at least 32×32, IDs 0/1 are protected scorers while other dragons split at size four. Smaller maps keep full split pressure because local cross-play shows elimination dominates there. This threshold is empirical, not a documented mechanic, and must be retested on withheld maps.
 
+## Default phase policy and sonar claims - 2026-09-23
+
+The candidate changes Default only; every other bundled map follows stable v17 exactly. Before round 350 (or 56 living units), one in ten IDs becomes a scorer instead of one in five. From round 380, one third of IDs stop voluntary splitting. Emergency survival splits remain legal. A two-round sonar claim reuses the existing protocol to discourage nearby allies from choosing the same visible pearl; it never overrides collision safety and is ignored when no alternative pearl is visible.
+
+Evidence: the phase policy won official unranked match 57245 against Candiru by the real objective: longest living dragon 11–10, despite losing total length 55–105. The sonar candidate beat the same phase policy 4–0 locally on Default and scored 11–1 against the Default portfolio. Across all bundled maps it beat v17 9–7, with the only net difference coming from Default (2–0); non-Default behaviour is code-identical to v17. Promotion still requires an official unranked match because local opponents are not representative of the live meta.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.
