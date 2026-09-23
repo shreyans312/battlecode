@@ -893,7 +893,7 @@ int main()
                 std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
-            if (!scorer && ct.get_length() <= 4)
+            if (!chosen_pearl && !scorer && ct.get_length() <= 4)
                 planned = harvest.choose(ct, game.get_round_num(), planned);
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
