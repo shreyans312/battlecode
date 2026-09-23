@@ -51,4 +51,36 @@ int main() {
         unswbc::Tile({10,3},unswbc::DragonPart({10,3},10,unswbc::Team::A,unswbc::Direction::NORTH,true))});
     auto sacrifice = bot::safety_filter(ct,unswbc::Direction::SOUTH);
     assert(sacrifice == unswbc::Direction::NORTH || sacrifice == unswbc::Direction::EAST);
+
+    // A three-step kill is affordable only because the first step eats a pearl.
+    game.width = game.height = 12;
+    ct.head.position = {5,5}; ct.head.dir = unswbc::Direction::EAST;
+    ct.head.dragon_id = 20; ct.length = 3; ct.unit_count = 3;
+    tiles.clear();
+    for (int y = 2; y <= 8; ++y) for (int x = 2; x <= 8; ++x)
+        tiles.emplace_back(unswbc::Position{x,y}, std::nullopt, -1);
+    ct.vision = unswbc::Vision(tiles);
+    ct.vision.get_tile({5,5})->dragon_part = ct.head;
+    ct.vision.get_tile({8,5})->dragon_part = unswbc::DragonPart(
+        {8,5},21,unswbc::Team::B,unswbc::Direction::WEST,true);
+    ct.vision.get_tile({8,6})->dragon_part = unswbc::DragonPart(
+        {8,6},21,unswbc::Team::B,unswbc::Direction::NORTH,false);
+    ct.vision.get_tile({8,4})->dragon_part = unswbc::DragonPart(
+        {8,4},30,unswbc::Team::A,unswbc::Direction::SOUTH,true);
+    assert(!bot::calculated_sprint(ct, game));
+    ct.vision.get_tile({6,5})->pearl = true;
+    auto funded = bot::calculated_sprint(ct, game);
+    assert(funded && funded->size() == 3);
+
+    // Lower IDs already acted, so they do not receive same-round support credit.
+    ct.vision.get_tile({8,4})->dragon_part->dragon_id = 10;
+    assert(!bot::calculated_sprint(ct, game));
+    ct.vision.get_tile({8,4})->dragon_part->dragon_id = 30;
+    ct.vision.get_tile({7,5})->dragon_part = unswbc::DragonPart(
+        {7,5},10,unswbc::Team::B,unswbc::Direction::WEST,false);
+    assert(!bot::calculated_sprint(ct, game)); // A lower-ID body is a wall.
+    ct.vision.get_tile({7,5})->dragon_part.reset();
+    ct.vision.get_tile({8,5})->dragon_part->dragon_id = 10;
+    ct.vision.get_tile({8,6})->dragon_part->dragon_id = 10;
+    assert(bot::calculated_sprint(ct, game)); // Its head remains a valid terminal target.
 }

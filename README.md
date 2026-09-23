@@ -2,6 +2,9 @@
 
 Tournament bot for team `!ghaplebaaz`.
 
+This checkout is the unpromoted v45 calculated-sprint experiment. The active
+release remains v41. [Experiment rule and evidence](docs/v45-experiments.md).
+
 ## Current release — 2026-09-23
 
 `bots/top_clone` at `3609df0` is v41, active server submission 3116 (website version 32). It passed current-map promotion: 50–4 local portfolio, 4–1 paired online versus v36's 2–3. Fresh maps score only 3–5; do not assume universal strength. [Release evidence and rollback](docs/v41-release.md).

@@ -344,63 +344,106 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
     return std::nullopt;
 }
 
-constexpr int KAMIKAZE_POPULATION = 48;
+constexpr int SPRINT_EXCHANGE_K = 1;
+#ifndef SPRINT_POLICY
+#define SPRINT_POLICY 0
+#endif
 
-std::optional<std::vector<unswbc::Direction>> kamikaze_sprint(
+constexpr int sprint_score(int policy, int own_length, int target_length,
+                           int later_friends, int later_enemies)
+{
+    int const support = later_friends - later_enemies;
+    if (policy == 1) return 4 * (target_length + 2 * support) - 3 * own_length;
+    if (policy == 2)
+        return 4 * target_length < 3 * own_length ? -1000
+             : target_length - own_length + support;
+    return target_length - own_length + 2 * support;
+}
+
+constexpr bool sprint_worthwhile(int policy, int own_length, int target_length,
+                                 int later_friends, int later_enemies)
+{
+    int const score = sprint_score(policy, own_length, target_length, later_friends, later_enemies);
+    return score >= (policy == 0 ? SPRINT_EXCHANGE_K : 0);
+}
+
+std::optional<std::vector<unswbc::Direction>> calculated_sprint(
     unswbc::Controller const& ct, unswbc::Game const& game)
 {
     auto const [width, height] = game.get_map_size();
-    if (width * height > 625 || ct.get_unit_count() <= KAMIKAZE_POPULATION || ct.get_id() % 3
-        || protect_scorer(ct.get_id(), width, height) || ct.get_length() < 3
-        || ct.get_length() > 4 || ct.get_unit_count() <= 1) return std::nullopt;
+    if (ct.get_unit_count() <= 1 || protect_scorer(ct.get_id(), width, height)
+        || ct.get_length() < 3 || ct.get_length() > 8) return std::nullopt;
 
-    struct Node {
-        int estimate;
-        unswbc::Position position;
+    struct State {
+        unswbc::Position p;
+        unswbc::Direction facing;
+        int length, pearls = 0;
         std::vector<unswbc::Direction> path;
-        bool operator<(Node const& other) const { return estimate > other.estimate; }
+        std::vector<unswbc::Position> visited;
     };
-    std::optional<std::vector<unswbc::Direction>> chase;
-    int best_chase = std::numeric_limits<int>::max();
-    for (auto const& tile : ct.get_tiles()) {
-        auto const* enemy = tile.get_dragon();
-        if (!enemy || !enemy->is_head() || enemy->get_team() == ct.get_team()
-            || grid_distance(ct.get_position(), tile.position) <= 1) continue;
-        std::priority_queue<Node> queue;
-        std::unordered_map<unswbc::Position, int, unswbc::PositionHash> distance;
-        queue.push({grid_distance(ct.get_position(), tile.position), ct.get_position(), {}});
-        distance[ct.get_position()] = 0;
-        while (!queue.empty()) {
-            auto current = queue.top();
-            queue.pop();
-            int const steps = static_cast<int>(current.path.size());
-            if (current.position == tile.position && steps >= 2) return current.path;
-            if (steps >= std::min(3, ct.get_length() - 1)) continue;
-            for (auto direction : directions(steps ? current.path.back() : ct.get_dir())) {
-                auto const facing = steps ? current.path.back() : ct.get_dir();
-                if (direction == facing.get_opposite()) continue;
-                auto const* here = ct.get_tile(current.position);
-                if (!here || !here->get_edge(direction).is_passable()
-                    || here->get_edge(direction).is_portal()) continue;
-                auto const next = current.position.add_dir(direction);
-                auto const* destination = ct.get_tile(next);
-                if (!destination) continue;
-                auto const* part = destination->get_dragon();
-                if (part && next != tile.position) continue;
-                int const next_steps = steps + 1;
-                auto [it, inserted] = distance.emplace(next, next_steps);
-                if (!inserted && it->second <= next_steps) continue;
-                it->second = next_steps;
-                auto path = current.path;
-                path.push_back(direction);
-                int const remaining = grid_distance(next, tile.position);
-                if (next_steps >= 2 && remaining + 2 <= grid_distance(ct.get_position(), tile.position)
-                    && remaining < best_chase) best_chase = remaining, chase = path;
-                queue.push({next_steps + remaining, next, std::move(path)});
+    std::queue<State> queue;
+    queue.push({ct.get_position(), ct.get_dir(), ct.get_length(), 0, {}, {ct.get_position()}});
+    std::optional<std::vector<unswbc::Direction>> best;
+    std::tuple<int, int, int, int> best_rank{-1000, -1000, -1000, -1000};
+    while (!queue.empty()) {
+        auto state = std::move(queue.front());
+        queue.pop();
+        if (state.path.size() >= 6) continue;
+        auto const* here = ct.get_tile(state.p);
+        if (!here) continue;
+        for (auto direction : directions(state.facing)) {
+            if (direction == state.facing.get_opposite()
+                || !here->get_edge(direction).is_passable()
+                || here->get_edge(direction).is_portal()) continue;
+            auto const next = state.p.add_dir(direction);
+            auto const* destination = ct.get_tile(next);
+            if (!destination || std::find(state.visited.begin(), state.visited.end(), next)
+                != state.visited.end()) continue;
+            int remaining = state.length;
+            if (!state.path.empty()) {
+                if (remaining <= 2) continue;
+                --remaining;
             }
+            auto const* part = destination->get_dragon();
+            if (part) {
+                if (!part->is_head() || part->get_team() == ct.get_team()
+                    || state.path.empty()) continue;
+                int target_length = 0, later_friends = 0, later_enemies = 0;
+                for (auto const& tile : ct.get_tiles()) {
+                    auto const* seen = tile.get_dragon();
+                    target_length += seen && seen->get_id() == part->get_id();
+                    if (!seen || !seen->is_head() || seen->get_id() == part->get_id()
+                        || seen->get_id() <= ct.get_id()
+                        || grid_distance(tile.position, next) > 3) continue;
+                    (seen->get_team() == ct.get_team() ? later_friends : later_enemies)++;
+                }
+                int const exchange = sprint_score(SPRINT_POLICY, ct.get_length(), target_length,
+                                                  later_friends, later_enemies);
+                auto path = state.path;
+                path.push_back(direction);
+                // Pearls may fund an otherwise impossible kill, but consuming
+                // one before dying is not itself a benefit. Prefer the shortest
+                // legal kill, then the route that burns fewer pearls.
+                auto rank = std::tuple(exchange, target_length,
+                                       -static_cast<int>(path.size()), -state.pearls);
+                if (sprint_worthwhile(SPRINT_POLICY, ct.get_length(), target_length,
+                                      later_friends, later_enemies) && rank > best_rank)
+                    best_rank = rank, best = std::move(path);
+                continue;
+            }
+            auto child = state;
+            child.p = next;
+            child.facing = direction;
+            child.length = remaining + destination->has_pearl();
+            child.pearls += destination->has_pearl();
+            child.path.push_back(direction);
+            child.visited.push_back(next);
+            queue.push(std::move(child));
         }
     }
-    return game.get_round_num() < 450 ? chase : std::nullopt;
+    // ponytail: currently occupied body tiles stay blocked for the whole sprint;
+    // add body-vacating simulation only if replays show profitable missed kills.
+    return best;
 }
 
 struct Region {
@@ -725,6 +768,10 @@ int main()
     static_assert(bot::protect_scorer(0, 32, 32));
     static_assert(!bot::protect_scorer(2, 32, 32));
     static_assert(!bot::protect_scorer(0, 16, 16));
+    static_assert(bot::sprint_worthwhile(0, 3, 2, 1, 0));
+    static_assert(!bot::sprint_worthwhile(0, 3, 2, 0, 0));
+    static_assert(bot::sprint_worthwhile(1, 4, 3, 0, 0));
+    static_assert(!bot::sprint_worthwhile(2, 4, 2, 2, 0)); // Ratio gate still rejects a cheap target.
     static_assert(bot::scorer_stride(bot::MapKind::DEFAULT_MAP, 349, 55) == 10);
     static_assert(bot::scorer_stride(bot::MapKind::DEFAULT_MAP, 350, 1) == 5);
     static_assert(bot::scorer_stride(bot::MapKind::DEFAULT_MAP, 1, 56) == 5);
@@ -776,16 +823,20 @@ int main()
     assert(!bot::worker_attack(controller));
 
     controller.length = 3;
-    controller.unit_count = 49;
+    controller.unit_count = 3;
     controller.head.dir = unswbc::Direction::EAST;
     game.round_num = 100;
     controller.vision = unswbc::Vision({here, unswbc::Tile({6, 5}),
         unswbc::Tile({7, 5}, unswbc::DragonPart({7, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, true)),
+        unswbc::Tile({7, 6}, unswbc::DragonPart({7, 6}, 2, unswbc::Team::B,
+            unswbc::Direction::NORTH, false)),
+        unswbc::Tile({8, 5}, unswbc::DragonPart({8, 5}, 3, unswbc::Team::A,
             unswbc::Direction::WEST, true))});
-    auto const kamikaze = bot::kamikaze_sprint(controller, game);
+    auto const kamikaze = bot::calculated_sprint(controller, game);
     assert(kamikaze && kamikaze->size() == 2);
-    controller.unit_count = 48;
-    assert(!bot::kamikaze_sprint(controller, game));
+    controller.unit_count = 1;
+    assert(!bot::calculated_sprint(controller, game));
     controller.length = 2;
     controller.unit_count = 2;
     controller.head.dir = unswbc::Direction::NORTH;
@@ -858,7 +909,7 @@ int main()
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
         auto const escape = bot::escape_sprint(ct);
-        auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
+        auto const kamikaze = scorer ? std::nullopt : bot::calculated_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
         auto const trap = scorer || kamikaze || attack ? std::nullopt : bot::choke_trap(ct);
@@ -880,7 +931,7 @@ int main()
         } else if (kamikaze) {
             ct.make_moves(*kamikaze);
 #ifdef BOT_DEBUG
-            ct.set_indicator_string("excess kamikaze sprint");
+            ct.set_indicator_string("calculated head sprint");
 #endif
         } else if (attack) {
             ct.make_move(*attack);
