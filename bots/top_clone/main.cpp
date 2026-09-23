@@ -917,8 +917,6 @@ int main()
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             if (!scorer && ct.get_length() <= 4)
                 planned = harvest.choose(ct, game.get_round_num(), planned);
-            if (!scorer && ct.get_length() <= 4)
-                if (auto const timed = bot::temporal_harvest(ct)) planned = *timed;
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
 #ifdef BOT_DEBUG
