@@ -74,6 +74,10 @@ Evidence: the phase policy won official unranked match 57245 against Candiru by 
 
 The sonar claim variant is rejected. Against the same Candiru submission, map, and colour, official match 68576 reversed the phase-policy win into a 12–148 loss. By round 200 our living population fell from 26 in the no-sonar match to 11, and successful splits fell from 51 to 22. It sent 516 pings, over-separated collectors, and starved reproduction. Its 4–0 local result was an opponent-overfit false positive. Keep the protocol self-test, but do not call it in competitive play.
 
+## Sprint choke prototype - 2026-09-23
+
+On maps no larger than 16×16, a non-scorer length-3/4 worker may sprint two or three steps through a fully visible ordinary corridor into a longer visible enemy head. It requires a surviving teammate and a visible length advantage large enough to pay for the sprint. Direct small-map A/B against v30 was neutral at 3–3, so the tactic remains an isolated prototype and is not promoted.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.

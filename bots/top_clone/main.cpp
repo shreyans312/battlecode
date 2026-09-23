@@ -428,6 +428,36 @@ std::optional<unswbc::Direction> worker_attack(unswbc::Controller const& ct)
     return std::nullopt;
 }
 
+std::optional<std::vector<unswbc::Direction>> sprint_choke(unswbc::Controller const& ct)
+{
+    if (!forced_contact_map() || ct.get_unit_count() <= 1
+        || ct.get_length() < 3 || ct.get_length() > 4) return std::nullopt;
+    for (auto direction : directions(ct.get_dir())) {
+        if (direction == ct.get_dir().get_opposite()) continue;
+        auto position = ct.get_position();
+        for (int steps = 1; steps <= std::min(3, ct.get_length() - 1); ++steps) {
+            auto const* tile = ct.get_tile(position);
+            if (!tile || !tile->get_edge(direction).is_passable()
+                || tile->get_edge(direction).is_portal()) break;
+            position = position.add_dir(direction);
+            auto const* destination = ct.get_tile(position);
+            if (!destination) break;
+            auto const* enemy = destination->get_dragon();
+            if (!enemy) continue;
+            if (steps < 2 || !enemy->is_head() || enemy->get_team() == ct.get_team()) break;
+            int visible_length = 0;
+            for (auto const& seen : ct.get_tiles()) {
+                auto const* part = seen.get_dragon();
+                visible_length += part && part->get_id() == enemy->get_id();
+            }
+            if (visible_length >= ct.get_length() + steps - 1)
+                return std::vector<unswbc::Direction>(steps, direction);
+            break;
+        }
+    }
+    return std::nullopt;
+}
+
 struct Region {
     int size = 0;
     bool reaches_vision_edge = false;
@@ -782,7 +812,25 @@ int main()
     controller.unit_count = 2;
     assert(bot::choke_trap(controller) == unswbc::Direction::EAST);
 
+    controller.length = 3;
+    controller.head.dir = unswbc::Direction::EAST;
+    controller.vision = unswbc::Vision({here, unswbc::Tile({6, 5}),
+        unswbc::Tile({7, 5}, unswbc::DragonPart({7, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, true)),
+        unswbc::Tile({8, 5}, unswbc::DragonPart({8, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, false)),
+        unswbc::Tile({9, 5}, unswbc::DragonPart({9, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, false)),
+        unswbc::Tile({0, 5}, unswbc::DragonPart({0, 5}, 2, unswbc::Team::B,
+            unswbc::Direction::WEST, false))});
+    auto const sprint = bot::sprint_choke(controller);
+    assert(sprint && sprint->size() == 2 && (*sprint)[0] == unswbc::Direction::EAST);
+    controller.vision.get_tile({8, 5})->dragon_part.reset();
+    assert(!bot::sprint_choke(controller));
+
     bot::PortalScout scout;
+    controller.length = 2;
+    controller.head.dir = unswbc::Direction::NORTH;
     controller.vision = unswbc::Vision({here, north});
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH) =
         unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
@@ -908,9 +956,10 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        auto const attack = map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
+        auto const sprint = scorer ? std::nullopt : bot::sprint_choke(ct);
+        auto const attack = sprint ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
-        auto const trap = scorer || attack ? std::nullopt : bot::choke_trap(ct);
+        auto const trap = scorer || sprint || attack ? std::nullopt : bot::choke_trap(ct);
         auto const ordered = bot::directions(ct.get_dir());
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
             [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
@@ -920,6 +969,11 @@ int main()
             ct.do_split(largest_child);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("escape split");
+#endif
+        } else if (sprint) {
+            ct.make_moves(*sprint);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string("sprint head trade");
 #endif
         } else if (attack) {
             ct.make_move(*attack);
