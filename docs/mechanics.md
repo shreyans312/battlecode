@@ -54,7 +54,7 @@ Verified against the complete official documentation on 2026-09-21. Labels mean 
 - **FACT:** Each output write costs 2.5 million points plus 4,000 per byte. The C++ helper buffers a whole turn; do not replace that buffering or flush per line. [Timeouts](https://game.battlecode.au/docs/timeouts)
 - **FACT:** Wire protocol is version 2.1.0. Init supplies ID, team, map size, and unit limit. Each turn supplies round/facing/length/team count/messages, 49 tiles, visible dragon parts, and edges. Replies end with `ENDTURN`. [Protocol](https://game.battlecode.au/docs/protocol)
 - **FACT:** The official helper is editable but already handles wraparound, parsing, output buffering, legal split checking, and all action/debug commands. [Helper](https://game.battlecode.au/docs/helper)
-- **UNKNOWN:** The local CLI cannot sandbox-meter C++; current CPU-point margin therefore requires either server evidence or a separately instrumented engine/toolkit capability.
+- **FACT (reverified 2026-09-23):** Toolkit 0.3.13 supports C++ `--sandbox` using the judge compiler and reports per-team p50/p99/max points. The older 0.3.6 environment remains Python-only for metering. [Timeouts](https://game.battlecode.au/docs/timeouts)
 
 ## Ranked play, submissions, and exposure
 

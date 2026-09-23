@@ -835,7 +835,13 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
-        auto const escape = bot::escape_sprint(ct);
+        // Worker reproduction outranks preserving a length-five body. Spend
+        // sprint length only once a dragon is large enough to be a scorer.
+#ifdef NO_ESCAPE
+        auto const escape = std::optional<std::vector<unswbc::Direction>>{};
+#else
+        auto const escape = ct.get_length() >= 8 ? bot::escape_sprint(ct) : std::nullopt;
+#endif
         auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
