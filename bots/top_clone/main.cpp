@@ -51,6 +51,12 @@ constexpr bool freeze_splits(MapKind map, int round, int id)
     return map == MapKind::DEFAULT_MAP && round >= 380 && id % 3 == 0;
 }
 
+constexpr int split_population_cap(int width, int height)
+{
+    if (width * height <= 16 * 16 || std::max(width, height) < 40) return 64;
+    return std::clamp(width * height / 160, 12, 24);
+}
+
 MapKind map_kind(unswbc::Controller const& ct, unswbc::Game const& game)
 {
     auto const [width, height] = game.get_map_size();
@@ -155,6 +161,8 @@ std::optional<unswbc::Direction> strategic_portal(MapKind map, unswbc::Controlle
 int strategic_split_size(MapKind map, unswbc::Controller const& ct,
                          unswbc::Game const& game, bool scorer_child)
 {
+    auto const [width, height] = game.get_map_size();
+    if (ct.get_unit_count() >= split_population_cap(width, height)) return 0;
     if (freeze_splits(map, game.get_round_num(), ct.get_id())) return 0;
     if (map == MapKind::ARENA) return 2;
     // The replay policy builds workers first, then leaves a length-two parent
@@ -732,6 +740,10 @@ int main()
     static_assert(bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 380, 3));
     static_assert(!bot::freeze_splits(bot::MapKind::DEFAULT_MAP, 380, 2));
     static_assert(!bot::freeze_splits(bot::MapKind::QUEEN, 500, 3));
+    static_assert(bot::split_population_cap(16, 16) == 64);
+    static_assert(bot::split_population_cap(32, 32) == 64);
+    static_assert(bot::split_population_cap(60, 40) == 15);
+    static_assert(bot::split_population_cap(64, 64) == 24);
     static_assert(!bot::packed_edge(bot::school_h, 0));
     static_assert(bot::packed_edge(bot::school_v, 0));
 

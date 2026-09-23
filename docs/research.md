@@ -74,6 +74,12 @@ Evidence: the phase policy won official unranked match 57245 against Candiru by 
 
 The sonar claim variant is rejected. Against the same Candiru submission, map, and colour, official match 68576 reversed the phase-policy win into a 12–148 loss. By round 200 our living population fell from 26 in the no-sonar match to 11, and successful splits fell from 51 to 22. It sent 516 pings, over-separated collectors, and starved reproduction. Its 4–0 local result was an opponent-overfit false positive. Keep the protocol self-test, but do not call it in competitive play.
 
+## Map-size split cap - 2026-09-23
+
+v34 leaves maps below 40 tiles on both axes unchanged, including unlimited congestion pressure on maps no larger than 16×16. On long maps it stops voluntary splitting at roughly one dragon per 160 tiles, bounded to 12–24 workers: 15 on Schooltime and 24 on Big Empty. After the cap, collected pearls remain as individual length instead of creating more workers.
+
+Long-map cross-play was 4–0 versus v30, 4–0 versus v17, 4–0 versus v19, and 3–1 versus v15 (15–1 aggregate). Full-map v34/v30 was 10–6, with every unaffected map splitting exactly 1–1 by colour and no invalid actions. This passes the local gate and requires an official Big Empty/Schooltime test.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.
