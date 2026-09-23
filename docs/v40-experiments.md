@@ -25,8 +25,14 @@ Do not promote on a direct champion win alone. Require at least 14/18 on current
 ## Results so far
 
 - Temporal 8: 12–6 vs v36, stress 5–3; fails current-map gate. Actual judge on Default Small matches native outcomes, max 7.3M/100M points; zero invalid actions. More early food does not guarantee survival: A-side round-50 population falls to two despite collecting 16 pearls. Do not promote.
-- Temporal 16: 15–3 vs v36, including both Default Small wins. Historical and stress gates pending.
+- Temporal 16: 15–3 vs v36, 16–2 vs v15, 14–4 vs v19 (45–9 total). Historical 30/36 misses the 31/36 promotion gate; stress 4–4 includes both corridor and both dense losses. Not eligible for promotion. A diagnostic online pair against the same AI submission will test opening economics, not override this gate.
 - Opportunity field: 3–15 vs v36. Reject; smoothing across resources diluted immediate collection.
-- Strict safety, founder queen and combined safety/temporal probes: pending. These are separate experiments, not evidence that a composite will improve.
+- Strict safety 13–5; safety + temporal-8 13–5; founder queen 14–4. None displaces the selected local candidate. These are separate experiments, not evidence that a composite will improve.
 
-Defaults on this experiment branch are temporal 8. Compile flags above define each exact policy. Stable production remains v36 submission 3052.
+Experiment commit `c674853` defaults to temporal 8; compile flags above define each exact policy. The cleaned `candidate/v40-temporal16` branch removes failed variant switches and fixes horizon 16. Stable production remains v36 submission 3052.
+
+## Judge-cache validity
+
+**FACT:** toolkit 0.3.13 `unswbc/clangtool.py:145–148` hashes compilable `.cpp/.cc/.c` bytes only, not included headers. A header-only horizon change reused the old eight-turn WASM. The first `temporal16-judge` run is INVALID as evidence about temporal 16.
+
+`tools/bench.py --sandbox` now stages both bots under directory names containing hashes of all non-hidden source files. This invalidates the compiler cache after header edits without altering official compiler flags or metering. A runnable self-test changes only a header and checks the namespace changes. The fresh build reproduces native Default Small wins at rounds 115/233, zero invalid actions, max 8.8M/100M points. Do not use direct cached `unswbc run --sandbox` after header-only edits without this workaround or a fresh cache.

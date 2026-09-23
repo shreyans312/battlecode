@@ -2,14 +2,11 @@
 
 namespace bot {
 // Receding-horizon harvest experiment. No resources survive between turns.
-// ponytail: other bodies stay fixed for eight rounds; replan each turn instead
+// ponytail: other bodies stay fixed over the horizon; replan each turn instead
 // of pretending an unobserved opponent policy is known.
 std::optional<unswbc::Direction> temporal_harvest(unswbc::Controller const& ct)
 {
-#ifndef TEMPORAL_HORIZON
-#define TEMPORAL_HORIZON 8
-#endif
-    constexpr int horizon = TEMPORAL_HORIZON, width = 24;
+    constexpr int horizon = 16, width = 24;
     auto const& tiles = ct.get_tiles();
     int const n = static_cast<int>(tiles.size());
     if (n > 49 || ct.get_length() > 8) return std::nullopt;

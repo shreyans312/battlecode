@@ -161,9 +161,6 @@ std::optional<unswbc::Direction> strategic_portal(MapKind map, unswbc::Controlle
 int strategic_split_size(MapKind map, unswbc::Controller const& ct,
                          unswbc::Game const& game, bool scorer_child)
 {
-#ifdef FOUNDER_QUEEN
-    if (ct.get_id() < 2) return 0;
-#endif
     auto const [width, height] = game.get_map_size();
     if (ct.get_unit_count() >= split_population_cap(width, height)) return 0;
     if (freeze_splits(map, game.get_round_num(), ct.get_id())) return 0;
@@ -513,13 +510,7 @@ bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction
     // enemy head one step away can choose a mutual kill later in the round or
     // on its next turn. Treat that response as unsafe for every role; an
     // explicitly profitable worker_attack is executed before this filter.
-    if (
-#ifdef STRICT_KERNEL
-        true
-#else
-        !forced_contact_map() || ct.get_length() >= 4
-#endif
-    ) {
+    if (!forced_contact_map() || ct.get_length() >= 4) {
         for (auto const& tile : ct.get_tiles()) {
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
@@ -842,11 +833,7 @@ int main()
         // A large child born after expansion starts with fresh memory but can
         // infer its scorer role from that first state. v15 detected this role
         // only to stop splitting, then still attacked and yielded its pearls.
-        bool const scorer = scorer_child
-#ifdef FOUNDER_QUEEN
-            || ct.get_id() < 2
-#endif
-            ;
+        bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
         auto const escape = bot::escape_sprint(ct);
@@ -909,10 +896,8 @@ int main()
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             if (!scorer && ct.get_length() <= 4)
                 planned = harvest.choose(ct, game.get_round_num(), planned);
-#if !defined(FIELD_KERNEL) && !defined(NO_TEMPORAL)
             if (!scorer && ct.get_length() <= 4)
                 if (auto const timed = bot::temporal_harvest(ct)) planned = *timed;
-#endif
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
 #ifdef BOT_DEBUG

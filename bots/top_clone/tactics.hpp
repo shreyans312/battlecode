@@ -56,28 +56,7 @@ struct HarvestKernel {
             }
             if (time < best_time) { best_time = time; best = path->first; }
         }
-#ifdef FIELD_KERNEL
-        // Independent experiment: choose a field of near-future opportunities,
-        // not just one earliest pearl or the largest unexplored boundary.
-        int field_score = 0;
-        for (auto const& goal : ct.get_tiles()) {
-            if (goal.get_dragon()) continue;
-            auto path = route(goal.position);
-            if (!path) continue;
-            int score = 0;
-            for (auto const& food : ct.get_tiles()) {
-                if (food.get_dragon()) continue;
-                int const countdown = food.has_pearl() ? 0 : food.get_pearl_time();
-                if (countdown < 0 || countdown > 80) continue;
-                int const arrival = std::max(path->cost + grid_distance(goal.position, food.position), countdown);
-                score += 10000 / ((arrival + 2) * (arrival + 2));
-            }
-            if (score > field_score) { field_score = score; best = path->first; }
-        }
-        if (field_score > 0) return best;
-#else
         if (best_time <= 6) return best;
-#endif
         int best_gain = std::numeric_limits<int>::min();
         for (auto const& tile : ct.get_tiles()) {
             if (tile.get_dragon() || !vision_edge(origin, tile.position)) continue;
