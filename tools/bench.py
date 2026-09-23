@@ -4,6 +4,8 @@ import csv
 import re
 import subprocess
 import sys
+import json
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -37,7 +39,10 @@ def main() -> int:
     parser.add_argument("--cli", default=str(DEFAULT_CLI))
     parser.add_argument("--games-per-map", type=int, default=2)
     parser.add_argument("--map", default="*.map")
+    parser.add_argument("--maps-dir", type=Path, default=ROOT / "bots/maps")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--metrics-dir", type=Path, help="Save replays and exact score/death metrics (requires pycapnp)")
+    parser.add_argument("--sandbox", action="store_true", help="Use judge C++/Python metering (toolkit >= 0.3.13)")
     args = parser.parse_args()
     if args.self_test:
         self_test()
@@ -48,23 +53,31 @@ def main() -> int:
         parser.error("--games-per-map must be a positive even number")
 
     writer = csv.writer(sys.stdout)
-    writer.writerow(["map", "game", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"])
-    for map_path in sorted((ROOT / "bots/maps").glob(args.map)):
+    fields = ["map", "game", "candidate_side", "result", "rounds", "self", "other", "head", "wall", "no_action"]
+    if args.metrics_dir:
+        from replay_stats import summarize
+        args.metrics_dir.mkdir(parents=True, exist_ok=True)
+        fields += ["our_longest", "enemy_longest", "our_total", "enemy_total", "our_count", "enemy_count"]
+    writer.writerow(fields)
+    for map_path in sorted(args.maps_dir.glob(args.map)):
         for game in range(1, args.games_per_map // 2 + 1):
             for side in "AB":
                 bots = [args.candidate, args.champion] if side == "A" else [args.champion, args.candidate]
+                replay = args.metrics_dir / f"{map_path.stem}-{game}-{side}.replay" if args.metrics_dir else None
+                replay_args = ["--replay", str(replay)] if replay else ["--no-replay"]
                 run = subprocess.run(
-                    [args.cli, "run", "--no-replay", "--no-debug", str(map_path), *bots],
+                    [args.cli, "run", *(["--sandbox"] if args.sandbox else []), *replay_args, "--no-debug", str(map_path), *bots],
                     cwd=ROOT,
                     text=True,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
+                    env={**os.environ, "UNSWBC_NO_UPDATE": "1", "UNSWBC_NO_VSCODE": "1"},
                 )
                 if run.returncode:
                     print(run.stdout, file=sys.stderr)
                     return run.returncode
                 result, rounds, deaths = parse(run.stdout, side)
-                writer.writerow([
+                row = [
                     map_path.stem,
                     game,
                     side,
@@ -75,7 +88,14 @@ def main() -> int:
                     deaths["lost a head-to-head"],
                     deaths["hit a wall"],
                     deaths["no valid action"],
-                ])
+                ]
+                if replay:
+                    metrics = summarize(replay.read_bytes())
+                    metrics["runtime"] = re.findall(r"team [AB] points per turn:[^\r\n]+", run.stdout)
+                    replay.with_suffix(".json").write_text(json.dumps(metrics, indent=2) + "\n")
+                    ours, enemy = metrics["final"][side], metrics["final"]["B" if side == "A" else "A"]
+                    row += [ours["longest"], enemy["longest"], ours["total"], enemy["total"], ours["count"], enemy["count"]]
+                writer.writerow(row)
                 sys.stdout.flush()
     return 0
 

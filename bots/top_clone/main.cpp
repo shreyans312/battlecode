@@ -606,7 +606,16 @@ bool traffic_safe_step(unswbc::Controller const& ct, unswbc::Direction direction
         for (auto const& tile : ct.get_tiles()) {
             auto const* dragon = tile.get_dragon();
             if (dragon && dragon->is_head() && dragon->get_team() != ct.get_team()
-                && grid_distance(next, tile.position) <= 1) return false;
+                && grid_distance(next, tile.position) <= 1) {
+#if defined(TACTIC) && (TACTIC == 7 || TACTIC == 8)
+                bool attack_edge = false;
+                for (auto d : unswbc::Direction::get_direction_list())
+                    if (tile.position.add_dir(d) == next && tile.get_edge(d).is_passable()
+                        && !tile.get_edge(d).is_portal()) attack_edge = true;
+                if (!attack_edge) continue;
+#endif
+                return false;
+            }
         }
     }
     if (safe_exits(ct, next, direction) > 1) return true;
@@ -777,6 +786,8 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
 }
 
 } // namespace bot
+
+#include "tactics.hpp"
 
 #ifdef STRATEGY_SELF_TEST
 int main()
@@ -974,6 +985,7 @@ int main()
     auto [ct, game] = unswbc::init();
     bot::Exploration exploration;
     int last_portal = -1000;
+    static bot::HarvestKernel harvest;
     int age = 0;
     bool scorer_child = false;
     while (unswbc::update(ct, game)) {
@@ -994,6 +1006,8 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
+        auto const hunt = TACTIC == 1 ? bot::head_hunt(ct, scorer) : std::nullopt;
+        auto const escape = TACTIC == 2 || TACTIC == 6 || TACTIC == 7 ? bot::escape_sprint(ct) : std::nullopt;
         auto const kamikaze = scorer ? std::nullopt : bot::kamikaze_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
             ? bot::worker_attack(ct) : std::nullopt;
@@ -1002,7 +1016,12 @@ int main()
         bool const any_safe = std::any_of(ordered.begin(), ordered.end(),
             [&ct](auto direction) { return bot::traffic_safe_step(ct, direction); });
         int const largest_child = ct.get_length() - 2;
-        if (!any_safe && bot::can_split(ct.get_length(), largest_child,
+        if (hunt || escape) {
+            ct.make_moves(hunt ? *hunt : *escape);
+#ifdef BOT_DEBUG
+            ct.set_indicator_string(hunt ? "hunt visible scorer" : "sprint escape");
+#endif
+        } else if (!any_safe && bot::can_split(ct.get_length(), largest_child,
                                        ct.get_unit_count(), game.get_unit_limit())) {
             ct.do_split(largest_child);
 #ifdef BOT_DEBUG
@@ -1023,7 +1042,8 @@ int main()
 #ifdef BOT_DEBUG
             ct.set_indicator_string("choke trap");
 #endif
-        } else if (auto const split = bot::strategic_split_size(map, ct, game, scorer_child); ct.can_split(split)) {
+        } else if (auto const split = bot::strategic_split_size(map, ct, game, scorer_child);
+                   ct.can_split(split) && !((TACTIC == 3 || TACTIC == 6 || TACTIC == 7) && game.get_round_num() >= 400 && ct.get_unit_count() >= 4)) {
             ct.do_split(split);
 #ifdef BOT_DEBUG
             ct.set_indicator_string("split=2");
@@ -1045,6 +1065,8 @@ int main()
                 std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
+            if (TACTIC == 4 || ((TACTIC == 5 || TACTIC == 6 || TACTIC == 7) && !scorer && ct.get_length() <= 4))
+                planned = harvest.choose(ct, game.get_round_num(), planned);
             auto const move = bot::safety_filter(ct, planned);
             ct.make_move(move);
 #ifdef BOT_DEBUG
