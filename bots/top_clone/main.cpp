@@ -271,19 +271,94 @@ std::optional<unswbc::Direction> school_route(unswbc::Controller const& ct, unsw
     return std::nullopt;
 }
 
+int grid_distance(unswbc::Position a, unswbc::Position b);
 
 struct Exploration {
     std::array<int, 64 * 64> last_visit{};
+    std::array<int, 64 * 64> seen_at{};
+    std::array<unsigned short, 64 * 64> edges{}; // 0 unknown; 1 empty, 2 kelp, 3 portal per edge.
+    std::optional<unswbc::Position> goal;
     int until = 0;
 
     bool update(unswbc::Controller const& ct, int round, bool stalled_worker)
     {
+        auto dirs = unswbc::Direction::get_direction_list();
+        for (auto const& tile : ct.get_tiles()) {
+            int const index = tile.position.y * 64 + tile.position.x;
+            seen_at[index] = round;
+            unsigned code = 0;
+            for (int d = 0; d < 4; ++d)
+                code |= (static_cast<unsigned>(tile.get_edge(dirs[d]).get_edge_type()) + 1) << (2 * d);
+            edges[index] = code;
+        }
         auto p = ct.get_position();
         int& last = last_visit[p.y * 64 + p.x];
         if (!stalled_worker) until = 0;
         else if (last > 0 && round - last <= 12) until = round + 6;
         last = round;
+        if (goal && *goal == p) goal.reset();
+        if (!goal && stalled_worker) {
+            auto [width, height] = unswbc::game->get_map_size();
+            std::tuple<int, int, int> best{2, std::numeric_limits<int>::max(),
+                                          std::numeric_limits<int>::max()};
+            for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x) {
+                int const index = y * 64 + x;
+                if (!edges[index]) continue;
+                unswbc::Position candidate{x, y};
+                bool frontier = false;
+                for (int d = 0; d < 4; ++d) {
+                    if (((edges[index] >> (2 * d)) & 3) != 1) continue;
+                    auto next = candidate.add_dir(dirs[d]);
+                    frontier |= !edges[next.y * 64 + next.x];
+                }
+                if (!frontier) continue;
+                auto rank = std::tuple(last_visit[index] != 0,
+                                       last_visit[index] ? last_visit[index] : seen_at[index],
+                                       grid_distance(p, candidate));
+                if (rank < best) best = rank, goal = candidate;
+            }
+        }
         return stalled_worker && round <= until;
+    }
+
+    std::optional<unswbc::Direction> route(unswbc::Controller const& ct)
+    {
+        if (!goal) return std::nullopt;
+        struct Node {
+            int estimate, cost;
+            unswbc::Position p;
+            unswbc::Direction first;
+            bool operator<(Node const& other) const { return estimate > other.estimate; }
+        };
+        std::priority_queue<Node> open;
+        std::array<int, 64 * 64> cost;
+        cost.fill(std::numeric_limits<int>::max());
+        auto start = ct.get_position();
+        cost[start.y * 64 + start.x] = 0;
+        open.push({grid_distance(start, *goal), 0, start, ct.get_dir()});
+        auto dirs = unswbc::Direction::get_direction_list();
+        while (!open.empty()) {
+            auto n = open.top(); open.pop();
+            if (n.p == *goal && n.cost) return n.first;
+            int const index = n.p.y * 64 + n.p.x;
+            if (n.cost != cost[index]) continue;
+            for (int d = 0; d < 4; ++d) {
+                auto direction = dirs[d];
+                if (((edges[index] >> (2 * d)) & 3) != 1
+                    || (!n.cost && direction == ct.get_dir().get_opposite())) continue;
+                auto next = n.p.add_dir(direction);
+                int const next_index = next.y * 64 + next.x;
+                if (!edges[next_index]) continue;
+                auto const* visible = ct.get_tile(next);
+                if (visible && visible->get_dragon()) continue; // Every current body is a wall.
+                if (n.cost + 1 >= cost[next_index]) continue;
+                cost[next_index] = n.cost + 1;
+                open.push({n.cost + 1 + grid_distance(next, *goal), n.cost + 1, next,
+                           n.cost ? n.first : direction});
+            }
+        }
+        goal.reset();
+        return std::nullopt;
     }
 };
 
@@ -908,6 +983,7 @@ int main()
         bool const scorer = scorer_child;
         bool const explore = exploration.update(ct, game.get_round_num(),
             !scorer && !target.has_value());
+        auto const remembered_route = explore ? exploration.route(ct) : std::nullopt;
         auto const escape = bot::escape_sprint(ct);
         auto const kamikaze = scorer ? std::nullopt : bot::calculated_sprint(ct, game);
         auto const attack = kamikaze ? std::nullopt : map == bot::MapKind::ARENA || ct.get_unit_count() >= 16
@@ -964,6 +1040,7 @@ int main()
             std::optional<unswbc::Position> chosen_pearl;
             auto planned = bot::choose_move(ct, explore ? &exploration.last_visit : nullptr,
                 std::nullopt, &chosen_pearl, !scorer, target);
+            if (remembered_route && !chosen_pearl) planned = *remembered_route;
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             if (!scorer && ct.get_length() <= 4)

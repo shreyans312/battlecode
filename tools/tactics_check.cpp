@@ -83,4 +83,22 @@ int main() {
     ct.vision.get_tile({8,5})->dragon_part->dragon_id = 10;
     ct.vision.get_tile({8,6})->dragon_part->dragon_id = 10;
     assert(bot::calculated_sprint(ct, game)); // Its head remains a valid terminal target.
+
+    // Static A* remembers a detour; current lower-ID bodies still block it.
+    ct.head.position = {5,5}; ct.head.dir = unswbc::Direction::NORTH;
+    tiles.clear();
+    for (int y = 2; y <= 8; ++y) for (int x = 2; x <= 8; ++x)
+        tiles.emplace_back(unswbc::Position{x,y}, std::nullopt, -1);
+    ct.vision = unswbc::Vision(tiles);
+    ct.vision.get_tile({5,5})->dragon_part = ct.head;
+    ct.vision.get_tile({5,5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
+    ct.vision.get_tile({5,5})->get_edge(unswbc::Direction::WEST).edge_type = unswbc::EdgeType::KELP;
+    bot::Exploration memory;
+    memory.update(ct, 1, false);
+    memory.goal = unswbc::Position{5,3};
+    assert(memory.route(ct) == unswbc::Direction::EAST);
+    ct.vision.get_tile({6,5})->dragon_part = unswbc::DragonPart(
+        {6,5},10,unswbc::Team::A,unswbc::Direction::NORTH,false);
+    memory.goal = unswbc::Position{5,3};
+    assert(!memory.route(ct));
 }

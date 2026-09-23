@@ -2,8 +2,9 @@
 
 Tournament bot for team `!ghaplebaaz`.
 
-This checkout is the unpromoted v45 calculated-sprint experiment. The active
-release remains v41. [Experiment rule and evidence](docs/v45-experiments.md).
+This checkout is the rejected v46 static-path-memory experiment. The active
+release remains v41; v45 is the stronger experimental base.
+[Path-memory result](docs/v46-experiments.md).
 
 ## Current release — 2026-09-23
 
