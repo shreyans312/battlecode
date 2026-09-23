@@ -78,7 +78,7 @@ The sonar claim variant is rejected. Against the same Candiru submission, map, a
 
 v34 leaves maps below 40 tiles on both axes unchanged, including unlimited congestion pressure on maps no larger than 16×16. On long maps it stops voluntary splitting at roughly one dragon per 160 tiles, bounded to 12–24 workers: 15 on Schooltime and 24 on Big Empty. After the cap, collected pearls remain as individual length instead of creating more workers.
 
-Long-map cross-play was 4–0 versus v30, 4–0 versus v17, 4–0 versus v19, and 3–1 versus v15 (15–1 aggregate). Full-map v34/v30 was 10–6, with every unaffected map splitting exactly 1–1 by colour and no invalid actions. This passes the local gate and requires an official Big Empty/Schooltime test.
+Long-map cross-play was 4–0 versus v30, 4–0 versus v17, 4–0 versus v19, and 3–1 versus v15 (15–1 aggregate). Full-map v34/v30 was 10–6, with every unaffected map splitting exactly 1–1 by colour and no invalid actions. Official unranked matches against Candiru won Big Empty 1051–247 and Schooltime 151–161; the latter lower-total win confirms the cap improved the primary longest-dragon tiebreak. The paired v30 control had gone 1–1 on those maps.
 
 ## Baseline v0 - 2026-09-21
 
