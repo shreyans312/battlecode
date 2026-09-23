@@ -836,6 +836,7 @@ int main()
     auto [ct, game] = unswbc::init();
     bot::Exploration exploration;
     int last_portal = -1000;
+    int scout_trips = 0;
     static bot::HarvestKernel harvest;
     int age = 0;
     bool scorer_child = false;
@@ -915,16 +916,22 @@ int main()
                 std::nullopt, &chosen_pearl, !scorer, target);
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
+            bool portal_route = false;
+            bool const scout = bot::portal_scout(ct, game.get_round_num(), last_portal,
+                scout_trips, scorer, explore);
             if (!scorer && ct.get_length() <= 4)
-                planned = harvest.choose(ct, game.get_round_num(), planned);
-            if (!scorer && ct.get_length() <= 4)
+                planned = harvest.choose(ct, game.get_round_num(), planned, scout, &portal_route);
+            if (!scorer && ct.get_length() <= 4 && !portal_route)
                 if (auto const timed = bot::temporal_harvest(ct)) planned = *timed;
-            auto const move = bot::safety_filter(ct, planned);
+            bool const crossing = portal_route && ct.get_tile(ct.get_position())->get_edge(planned).is_portal();
+            auto const move = crossing ? planned : bot::safety_filter(ct, planned);
+            if (crossing) { last_portal = game.get_round_num(); ++scout_trips; }
             ct.make_move(move);
 #ifdef BOT_DEBUG
             auto const space = bot::safe_step(ct, move) ? bot::reachable_space(ct, move) : 0;
             ct.set_indicator_string("space=" + std::to_string(space) + " move=" + static_cast<char>(move.value)
                 + (explore ? " explore" : "") + (chosen_pearl ? " pearl" : "")
+                + (portal_route ? " portal scout" : "")
                 + (target ? " route" : ""));
 #endif
         }

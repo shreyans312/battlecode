@@ -51,4 +51,32 @@ int main() {
         unswbc::Tile({10,3},unswbc::DragonPart({10,3},10,unswbc::Team::A,unswbc::Direction::NORTH,true))});
     auto sacrifice = bot::safety_filter(ct,unswbc::Direction::SOUTH);
     assert(sacrifice == unswbc::Direction::NORTH || sacrifice == unswbc::Direction::EAST);
+
+    // Unknown-map portal access: spare short workers scout, scorers do not.
+    ct.head.position = {5,5}; ct.head.dir = unswbc::Direction::EAST;
+    ct.head.dragon_id = 16;
+    ct.length = 3; ct.unit_count = 4;
+    ct.vision = unswbc::Vision({unswbc::Tile({5,5}, ct.head)});
+    ct.vision.get_tile({5,5})->get_edge(unswbc::Direction::NORTH) =
+        unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
+    auto portal = [&](int round, int last, bool scorer = false) {
+        return bot::portal_scout(ct, round, last, 0, scorer, true);
+    };
+    assert(portal(100, 0));
+    assert(!portal(100, 90));
+    assert(!portal(400, 0));
+    assert(!portal(100, 0, true));
+    ct.unit_count = 1; assert(!portal(100, 0));
+    ct.unit_count = 4; ct.length = 4; assert(!portal(100, 0));
+    ct.length = 3; ct.head.dir = unswbc::Direction::SOUTH;
+    bool routing = false;
+    harvest.choose(ct, 100, unswbc::Direction::SOUTH, true, &routing);
+    assert(!routing); // A portal behind the neck is not a legal shortcut.
+    ct.head.dir = unswbc::Direction::EAST;
+    assert(harvest.choose(ct, 100, unswbc::Direction::EAST, true, &routing) == unswbc::Direction::NORTH);
+    assert(routing);
+    assert(!bot::portal_scout(ct, 100, 0, 2, false, true));
+    assert(!bot::portal_scout(ct, 100, 0, 0, false, false));
+    ct.vision.get_tile({5,5})->pearl = true;
+    assert(!portal(100, 0));
 }

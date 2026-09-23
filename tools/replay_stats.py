@@ -20,6 +20,18 @@ def summarize(blob):
         blob = gzip.decompress(blob)
     replay = SCHEMA.Replay.from_bytes_packed(blob, traversal_limit_in_words=128 * 1024 * 1024)
     bodies, teams = {}, {}
+    width, height = map(int, replay.map.splitlines()[0].split()[1:])
+    portal_edges = {int(parts[1]) for line in replay.map.splitlines()
+                    if (parts := line.split()) and parts[0] == "EDGE" and parts[2] == "2"}
+
+    def portal_at(p, direction):
+        x, y = p
+        if direction == "south": y = (y + 1) % height
+        if direction == "east": x = (x + 1) % width
+        row = 2 * y + int(direction in ("east", "west"))
+        return row * (width + 1) + x in portal_edges
+
+    portal_crossings = Counter()
     for line in replay.map.splitlines():
         if not line.startswith("DRAGON "):
             continue
@@ -75,6 +87,7 @@ def summarize(blob):
                 raise ValueError(f"update for unknown dragon {e.id}")
             b = bodies[e.id]
             old_length = len(b)
+            portal_crossings[teams[e.id]] += portal_at(b[0], str(e.facing))
             b.insert(0, (e.head.x, e.head.y))
             tail = (e.tail.x, e.tail.y)
             while len(b) > 1 and b[-1] != tail:
@@ -116,6 +129,7 @@ def summarize(blob):
     assert winner == expected, (winner, final)
     return {"winner": winner, "rounds": round_num + 1, "final": final,
             "deaths": deaths, "splits": splits, "sprint_steps_paid": sprint_steps, "pearls": pearls,
+            "portal_crossings": portal_crossings,
             "head_contacts_initiated": head_contacts,
             "pearl_sources": pearl_sources,
             "indicators": indicators, "timeline": timelines, "important_deaths": important_deaths}
