@@ -80,6 +80,12 @@ v34 leaves maps below 40 tiles on both axes unchanged, including unlimited conge
 
 Long-map cross-play was 4–0 versus v30, 4–0 versus v17, 4–0 versus v19, and 3–1 versus v15 (15–1 aggregate). Full-map v34/v30 was 10–6, with every unaffected map splitting exactly 1–1 by colour and no invalid actions. Official unranked matches against Candiru won Big Empty 1051–247 and Schooltime 151–161; the latter lower-total win confirms the cap improved the primary longest-dragon tiebreak. The paired v30 control had gone 1–1 on those maps.
 
+## Passive map reconstruction - 2026-09-23
+
+v32 records only static structure: observed open, kelp, and portal edges; viable horizontal, vertical, and rotational symmetries; inferred mirrored edges once one symmetry remains; and portal IDs. A* can route over confirmed ordinary edges, but reconstruction does not choose goals or alter movement. Newly observed portals emit one encrypted, checksummed sonar delta; received data fills only unknown edges and never overrides local or symmetric evidence. This is game-grade 32-bit obfuscation, not internet-grade security.
+
+Cross-play against v30 was exactly 8–8 with identical per-colour outcomes and death counts on all eight maps, verifying behaviour neutrality. The cleanup also deleted the rejected pearl-claim protocol and unused probabilistic portal scout instead of carrying failed strategies in the tournament source.
+
 ## Baseline v0 - 2026-09-21
 
 Implementation: C++20, official helper, one-step 7x7 BFS. It chooses the closest reachable visible pearl; otherwise the reachable tile with the lowest `(countdown, distance)`. It avoids visible bodies, kelp, and portals while any known-safe non-portal move exists. No proactive sprinting or splitting. The untouched official starter is retained as `bots/starter`.

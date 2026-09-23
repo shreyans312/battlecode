@@ -271,99 +271,6 @@ std::optional<unswbc::Direction> school_route(unswbc::Controller const& ct, unsw
     return std::nullopt;
 }
 
-// A two-round local claim. It may be intercepted or forged, so it only breaks
-// ties between currently visible pearls and never overrides movement safety.
-std::uint32_t claim_message(unswbc::Position p, int round, int id, unswbc::Team team)
-{
-    return (std::uint32_t(team == unswbc::Team::A ? 12 : 13) << 28)
-        | (std::uint32_t(id & 127) << 21) | (std::uint32_t(round & 511) << 12)
-        | (std::uint32_t(p.y) << 6) | std::uint32_t(p.x);
-}
-
-struct PearlClaim {
-    std::optional<unswbc::Position> target;
-    int expires = -1;
-
-    void receive(unswbc::Controller const& ct, unswbc::Game const& game)
-    {
-        int const round = game.get_round_num();
-        if (round > expires) target.reset();
-        for (auto message : ct.get_sonar_messages()) {
-            if ((message >> 28) != (ct.get_team() == unswbc::Team::A ? 12u : 13u)) continue;
-            if (((message >> 21) & 127) == unsigned(ct.get_id() & 127)) continue;
-            int const age = (round - int((message >> 12) & 511) + 512) % 512;
-            unswbc::Position p{int(message & 63), int((message >> 6) & 63)};
-            auto const* visible = ct.get_tile(p);
-            if (age > 2 || !p.is_in_map() || (visible && !visible->has_pearl())) continue;
-            target = p;
-            expires = round - age + 2;
-        }
-        if (target) {
-            auto const* visible = ct.get_tile(*target);
-            if (visible && !visible->has_pearl()) target.reset();
-        }
-    }
-};
-
-// Reproducible pseudorandom risk: no clock, entropy source or shared memory.
-std::uint32_t portal_roll(int id, int round)
-{
-    std::uint32_t x = std::uint32_t(id) * 0x9e3779b9u ^ std::uint32_t(round) * 0x85ebca6bu;
-    x ^= x >> 16;
-    x *= 0x7feb352du;
-    x ^= x >> 15;
-    x *= 0x846ca68bu;
-    x ^= x >> 16;
-    return x % 100;
-}
-
-struct PortalScout {
-    int previous_length = -1;
-    int last_growth = 0;
-    int last_crossing = -1000;
-    std::unordered_set<int> explored;
-
-    void observe(unswbc::Controller const& ct, int round)
-    {
-        if (previous_length < 0 || ct.get_length() > previous_length) last_growth = round;
-        previous_length = ct.get_length();
-    }
-
-    std::optional<unswbc::Direction> choose(unswbc::Controller const& ct, unswbc::Game const& game,
-        unsigned roll)
-    {
-        auto const [width, height] = game.get_map_size();
-        int const round = game.get_round_num();
-        if (protect_scorer(ct.get_id(), width, height) || ct.get_length() > 3
-            || ct.get_unit_count() < 3 || round - last_crossing < 32)
-            return std::nullopt;
-        if (roll >= (round - last_growth >= 12 ? 25u : 5u)) return std::nullopt;
-        auto const* here = ct.get_tile(ct.get_position());
-        if (!here) return std::nullopt;
-        for (auto direction : unswbc::Direction::get_direction_list()) {
-            auto const& edge = here->get_edge(direction);
-            int const id = edge.get_portal_id();
-            if (!edge.is_portal() || id < 0 || explored.contains(id)) continue;
-            bool occupied_exit = false;
-            // Matching direction represents each physical edge only once.
-            for (auto const& tile : ct.get_tiles()) {
-                if (tile.position == ct.get_position()) continue;
-                auto const& other = tile.get_edge(direction);
-                if (!other.is_portal() || other.get_portal_id() != id) continue;
-                auto const* exit = ct.get_tile(tile.position.add_dir(direction));
-                if (exit && exit->get_dragon()) occupied_exit = true;
-            }
-            if (occupied_exit) continue;
-            // ponytail: an unseen exit is an explicit scout risk, not a safe route.
-            // One try per portal ID; add reusable portal routing after evidence.
-            explored.insert(id);
-            last_crossing = round;
-            return direction;
-        }
-        return std::nullopt;
-    }
-};
-
 struct Exploration {
     std::array<int, 64 * 64> last_visit{};
     int until = 0;
@@ -376,6 +283,240 @@ struct Exploration {
         else if (last > 0 && round - last <= 12) until = round + 6;
         last = round;
         return stalled_worker && round <= until;
+    }
+};
+
+int grid_distance(unswbc::Position a, unswbc::Position b);
+
+enum class StaticEdge : std::uint8_t { UNKNOWN, OPEN, KELP, PORTAL };
+enum class Symmetry : unsigned { FLIP_X = 1, FLIP_Y = 2, ROTATE = 4 };
+
+struct PortalReport {
+    unswbc::Position position;
+    unswbc::Direction direction;
+    int portal_id;
+};
+
+std::size_t direction_index(unswbc::Direction direction)
+{
+    return direction.value == unswbc::Direction::NORTH ? 0
+         : direction.value == unswbc::Direction::EAST ? 1
+         : direction.value == unswbc::Direction::SOUTH ? 2 : 3;
+}
+
+unswbc::Position mirror(unswbc::Position p, Symmetry symmetry, int width, int height)
+{
+    if (symmetry == Symmetry::FLIP_X || symmetry == Symmetry::ROTATE) p.x = width - 1 - p.x;
+    if (symmetry == Symmetry::FLIP_Y || symmetry == Symmetry::ROTATE) p.y = height - 1 - p.y;
+    return p;
+}
+
+unswbc::Direction mirror(unswbc::Direction direction, Symmetry symmetry)
+{
+    if (symmetry == Symmetry::ROTATE) return direction.get_opposite();
+    if (symmetry == Symmetry::FLIP_X) {
+        if (direction == unswbc::Direction::EAST) return unswbc::Direction::WEST;
+        if (direction == unswbc::Direction::WEST) return unswbc::Direction::EAST;
+    }
+    if (symmetry == Symmetry::FLIP_Y) {
+        if (direction == unswbc::Direction::NORTH) return unswbc::Direction::SOUTH;
+        if (direction == unswbc::Direction::SOUTH) return unswbc::Direction::NORTH;
+    }
+    return direction;
+}
+
+std::uint16_t sonar_mix(std::uint16_t value, std::uint32_t key)
+{
+    std::uint32_t x = value ^ key;
+    x ^= x >> 7;
+    x *= 0x9e37u;
+    return std::uint16_t(x ^ (x >> 16));
+}
+
+std::uint32_t sonar_encrypt(std::uint32_t value, unswbc::Team team)
+{
+    std::uint16_t left = std::uint16_t(value >> 16), right = std::uint16_t(value);
+    std::uint32_t const secret = team == unswbc::Team::A ? 0x6d2b79f5u : 0x91e10da5u;
+    for (int round = 0; round < 8; ++round) {
+        auto const next = std::uint16_t(left ^ sonar_mix(right, secret + round * 0x85ebca6bu));
+        left = right;
+        right = next;
+    }
+    return (std::uint32_t(left) << 16) | right;
+}
+
+std::uint32_t sonar_decrypt(std::uint32_t value, unswbc::Team team)
+{
+    std::uint16_t left = std::uint16_t(value >> 16), right = std::uint16_t(value);
+    std::uint32_t const secret = team == unswbc::Team::A ? 0x6d2b79f5u : 0x91e10da5u;
+    for (int round = 7; round >= 0; --round) {
+        auto const previous = std::uint16_t(right ^ sonar_mix(left, secret + round * 0x85ebca6bu));
+        right = left;
+        left = previous;
+    }
+    return (std::uint32_t(left) << 16) | right;
+}
+
+std::uint32_t portal_message(PortalReport report, int round, unswbc::Team team)
+{
+    unsigned const magic = team == unswbc::Team::A ? 10u : 11u;
+    std::uint32_t const body = (magic << 28) | (unsigned(round & 31) << 23)
+        | (unsigned(report.position.x & 63) << 17)
+        | (unsigned(report.position.y & 63) << 11)
+        | (unsigned(direction_index(report.direction)) << 9)
+        | (unsigned(report.portal_id & 15) << 5);
+    std::uint32_t hash = body ^ (team == unswbc::Team::A ? 0x6d2b79f5u : 0x91e10da5u);
+    hash ^= hash >> 16;
+    hash *= 0x7feb352du;
+    hash ^= hash >> 15;
+    return sonar_encrypt(body | (hash & 31), team);
+}
+
+struct MapMemory {
+    struct Edge {
+        StaticEdge type = StaticEdge::UNKNOWN;
+        int portal_id = -1;
+        bool observed = false;
+    };
+    struct Cell {
+        std::array<Edge, 4> edges{};
+    };
+
+    std::array<Cell, 64 * 64> cells{};
+    unsigned symmetries = 7;
+
+    static StaticEdge edge_type(unswbc::Edge const& edge)
+    {
+        if (edge.is_portal()) return StaticEdge::PORTAL;
+        return edge.is_passable() ? StaticEdge::OPEN : StaticEdge::KELP;
+    }
+
+    Edge const& edge(unswbc::Position p, unswbc::Direction direction) const
+    {
+        return cells[p.y * 64 + p.x].edges[direction_index(direction)];
+    }
+
+    void infer(unswbc::Position p, unswbc::Direction direction, Edge const& source,
+        Symmetry symmetry, int width, int height)
+    {
+        auto const q = mirror(p, symmetry, width, height);
+        auto& destination = cells[q.y * 64 + q.x].edges[direction_index(mirror(direction, symmetry))];
+        if (destination.type == StaticEdge::UNKNOWN) {
+            destination.type = source.type;
+            destination.portal_id = -1; // Symmetry preserves portal structure, not necessarily IDs.
+        }
+    }
+
+    void reconstruct(Symmetry symmetry, int width, int height)
+    {
+        auto const directions = unswbc::Direction::get_direction_list();
+        for (int y = 0; y < height; ++y) for (int x = 0; x < width; ++x)
+            for (auto direction : directions) {
+                auto const& source = edge({x, y}, direction);
+                if (source.observed) infer({x, y}, direction, source, symmetry, width, height);
+            }
+    }
+
+    void receive(unswbc::Controller const& ct, unswbc::Game const& game)
+    {
+        unsigned const magic = ct.get_team() == unswbc::Team::A ? 10u : 11u;
+        for (auto encrypted : ct.get_sonar_messages()) {
+            auto const message = sonar_decrypt(encrypted, ct.get_team());
+            if ((message >> 28) != magic) continue;
+            std::uint32_t const body = message & ~31u;
+            std::uint32_t hash = body
+                ^ (ct.get_team() == unswbc::Team::A ? 0x6d2b79f5u : 0x91e10da5u);
+            hash ^= hash >> 16;
+            hash *= 0x7feb352du;
+            hash ^= hash >> 15;
+            if ((hash & 31) != (message & 31)) continue;
+            int const age = (game.get_round_num() - int((message >> 23) & 31) + 32) % 32;
+            unswbc::Position const p{int((message >> 17) & 63), int((message >> 11) & 63)};
+            if (age > 3 || !p.is_in_map()) continue;
+            auto& destination = cells[p.y * 64 + p.x].edges[(message >> 9) & 3];
+            // Sonar has no provenance. Remote data may fill an unknown edge,
+            // but never overrides local observation or symmetry reconstruction.
+            if (destination.type != StaticEdge::UNKNOWN) continue;
+            destination.type = StaticEdge::PORTAL;
+            destination.portal_id = int((message >> 5) & 15); // Advisory fingerprint only.
+        }
+    }
+
+    std::optional<PortalReport> observe(unswbc::Controller const& ct, unswbc::Game const& game)
+    {
+        auto const [width, height] = game.get_map_size();
+        auto const directions = unswbc::Direction::get_direction_list();
+        unsigned const previous_symmetries = symmetries;
+        std::optional<PortalReport> report;
+        for (auto const& tile : ct.get_tiles()) {
+            for (auto direction : directions) {
+                auto const type = edge_type(tile.get_edge(direction));
+                for (auto symmetry : {Symmetry::FLIP_X, Symmetry::FLIP_Y, Symmetry::ROTATE}) {
+                    unsigned const bit = static_cast<unsigned>(symmetry);
+                    if (!(symmetries & bit)) continue;
+                    auto const q = mirror(tile.position, symmetry, width, height);
+                    auto const& counterpart = edge(q, mirror(direction, symmetry));
+                    if (counterpart.observed && counterpart.type != type) symmetries &= ~bit;
+                }
+                auto& destination = cells[tile.position.y * 64 + tile.position.x]
+                    .edges[direction_index(direction)];
+                if (!report && !destination.observed && type == StaticEdge::PORTAL)
+                    report = PortalReport{tile.position, direction, tile.get_edge(direction).get_portal_id()};
+                destination = {type, tile.get_edge(direction).get_portal_id(), true};
+            }
+        }
+        if (symmetries && !(symmetries & (symmetries - 1))) {
+            auto const symmetry = static_cast<Symmetry>(symmetries);
+            if (previous_symmetries != symmetries) reconstruct(symmetry, width, height);
+            for (auto const& tile : ct.get_tiles())
+                for (auto direction : directions)
+                    infer(tile.position, direction, edge(tile.position, direction), symmetry, width, height);
+        }
+        return report;
+    }
+
+    std::optional<unswbc::Direction> route(unswbc::Controller const& ct,
+        unswbc::Position goal) const
+    {
+        struct Node {
+            int estimate;
+            int distance;
+            unswbc::Position position;
+            unswbc::Direction first;
+            bool operator<(Node const& other) const { return estimate > other.estimate; }
+        };
+        std::priority_queue<Node> queue;
+        std::array<int, 64 * 64> distances;
+        distances.fill(std::numeric_limits<int>::max());
+        auto const start = ct.get_position();
+        distances[start.y * 64 + start.x] = 0;
+        auto const directions = unswbc::Direction::get_direction_list();
+        for (auto direction : directions) {
+            if (edge(start, direction).type != StaticEdge::OPEN) continue;
+            auto const next = start.add_dir(direction);
+            auto const* visible = ct.get_tile(next);
+            if (visible && visible->get_dragon()) continue;
+            distances[next.y * 64 + next.x] = 1;
+            queue.push({1 + grid_distance(next, goal), 1, next, direction});
+        }
+        while (!queue.empty()) {
+            auto const current = queue.top();
+            queue.pop();
+            if (current.distance != distances[current.position.y * 64 + current.position.x]) continue;
+            if (current.position == goal) return current.first;
+            for (auto direction : directions) {
+                if (edge(current.position, direction).type != StaticEdge::OPEN) continue;
+                auto const next = current.position.add_dir(direction);
+                auto const* visible = ct.get_tile(next);
+                if (visible && visible->get_dragon()) continue;
+                int const distance = current.distance + 1;
+                int& known_distance = distances[next.y * 64 + next.x];
+                if (distance >= known_distance) continue;
+                known_distance = distance;
+                queue.push({distance + grid_distance(next, goal), distance, next, current.first});
+            }
+        }
+        return std::nullopt;
     }
 };
 
@@ -755,6 +896,35 @@ int main()
     unswbc::Vision vision({here, north});
     unswbc::Controller controller(0, unswbc::Team::A, unswbc::Direction::NORTH, vision, 64);
     controller.head.position = {5, 5};
+    bot::MapMemory map_memory;
+    assert(!map_memory.observe(controller, game));
+    assert(map_memory.route(controller, {6, 5}) == unswbc::Direction::EAST);
+    assert(bot::mirror({1, 2}, bot::Symmetry::FLIP_X, 10, 8) == unswbc::Position(8, 2));
+    assert(bot::mirror(unswbc::Direction::EAST, bot::Symmetry::FLIP_X)
+        == unswbc::Direction::WEST);
+    assert(bot::sonar_decrypt(bot::sonar_encrypt(0x12345678u, unswbc::Team::A), unswbc::Team::A)
+        == 0x12345678u);
+
+    unswbc::Tile portal_here({5, 5});
+    portal_here.get_edge(unswbc::Direction::EAST) =
+        unswbc::Edge(false, unswbc::EdgeType::PORTAL, 7);
+    controller.vision = unswbc::Vision({portal_here});
+    game.round_num = 50;
+    bot::MapMemory portal_memory;
+    auto const report = portal_memory.observe(controller, game);
+    assert(report && report->portal_id == 7);
+    controller.sonar_messages = {bot::portal_message(*report, game.round_num, unswbc::Team::A)};
+    bot::MapMemory remote_memory;
+    game.round_num = 51;
+    remote_memory.receive(controller, game);
+    assert(remote_memory.edge({5, 5}, unswbc::Direction::EAST).type == bot::StaticEdge::PORTAL);
+    bot::MapMemory rejected_message;
+    controller.sonar_messages.front() ^= 1;
+    rejected_message.receive(controller, game);
+    assert(rejected_message.edge({5, 5}, unswbc::Direction::EAST).type == bot::StaticEdge::UNKNOWN);
+
+    controller.vision = vision;
+    controller.sonar_messages.clear();
     assert(bot::safe_step(controller, unswbc::Direction::NORTH));
     assert(bot::reachable_space(controller, unswbc::Direction::NORTH) == 1);
     controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
@@ -794,50 +964,7 @@ int main()
     controller.unit_count = 2;
     assert(bot::choke_trap(controller) == unswbc::Direction::EAST);
 
-    bot::PortalScout scout;
-    controller.vision = unswbc::Vision({here, north});
-    controller.vision.get_tile({5, 5})->get_edge(unswbc::Direction::NORTH) =
-        unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
-    controller.unit_count = 3;
-    game.round_num = 1;
-    scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, 5));
-    int risk5 = 0, risk25 = 0;
-    for (int seed = 0; seed < 10000; ++seed) {
-        auto roll = bot::portal_roll(seed, 100);
-        assert(roll < 100 && roll == bot::portal_roll(seed, 100));
-        risk5 += roll < 5;
-        risk25 += roll < 25;
-    }
-    assert(risk5 > 400 && risk5 < 600 && risk25 > 2300 && risk25 < 2700);
-    game.round_num = 13;
-    controller.unit_count = 1;
-    assert(!scout.choose(controller, game, 0));
-    controller.unit_count = 3;
-    controller.length = 4;
-    assert(!scout.choose(controller, game, 0));
-    controller.length = 2;
-    assert(!scout.choose(controller, game, 25));
-    assert(scout.choose(controller, game, 24) == unswbc::Direction::NORTH);
-    game.round_num = 45;
-    assert(!scout.choose(controller, game, 0)); // Do not loop through the same portal.
-    scout.explored.clear();
-    controller.length = 3;
-    scout.observe(controller, game.round_num);
-    assert(!scout.choose(controller, game, 5)); // Growth restores the lower risk rate.
-    game.round_num = 57;
-    auto partner = unswbc::Tile({1, 1});
-    partner.get_edge(unswbc::Direction::NORTH) = unswbc::Edge(true, unswbc::EdgeType::PORTAL, 7);
-    controller.vision = unswbc::Vision({*controller.vision.get_tile({5, 5}), north, partner,
-        unswbc::Tile({1, 0}, unswbc::DragonPart({1, 0}, 1, unswbc::Team::B, unswbc::Direction::NORTH, true))});
-    assert(!scout.choose(controller, game, 0));
-    controller.vision.get_tile({1, 0})->dragon_part.reset();
-    assert(scout.choose(controller, game, 0) == unswbc::Direction::NORTH);
-    scout.explored.clear();
-    assert(!scout.choose(controller, game, 0)); // Cooldown also limits different portals.
     game.width = game.height = 32;
-    game.round_num = 100;
-    assert(!scout.choose(controller, game, 0)); // Initial scorer is protected.
     controller.vision = unswbc::Vision({here, north, unswbc::Tile({6, 5})});
     bot::Exploration exploration;
     assert(!exploration.update(controller, 1, true));
@@ -858,34 +985,6 @@ int main()
     assert(bot::choose_move(controller, nullptr, std::nullopt, nullptr, false)
         == unswbc::Direction::NORTH); // The protected scorer keeps first choice.
 
-    game.round_num = 100;
-    controller.vision = unswbc::Vision({here,
-        unswbc::Tile({5, 4}, std::nullopt, 0, true),
-        unswbc::Tile({6, 5}, std::nullopt, 0, true)});
-    controller.sonar_messages = {bot::claim_message({5, 4}, 100, 2, unswbc::Team::A)};
-    bot::PearlClaim claim;
-    claim.receive(controller, game);
-    assert(claim.target == unswbc::Position(5, 4) && claim.expires == 102);
-    std::optional<unswbc::Position> chosen;
-    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::EAST);
-    assert(chosen == unswbc::Position(6, 5));
-    controller.vision.get_tile({6, 5})->pearl = false;
-    assert(bot::choose_move(controller, nullptr, claim.target, &chosen) == unswbc::Direction::NORTH);
-    assert(chosen == unswbc::Position(5, 4)); // Never abandon the only visible pearl.
-    game.round_num = 103;
-    claim.receive(controller, game);
-    assert(!claim.target);
-    game.round_num = 100;
-    controller.sonar_messages = {
-        bot::claim_message({5, 4}, 100, 2, unswbc::Team::B),
-        bot::claim_message({5, 4}, 100, 0, unswbc::Team::A),
-        bot::claim_message({5, 4}, 101, 2, unswbc::Team::A),
-        bot::claim_message({63, 4}, 100, 2, unswbc::Team::A)};
-    claim.receive(controller, game);
-    assert(!claim.target);
-    controller.sonar_messages = {bot::claim_message({6, 5}, 100, 2, unswbc::Team::A)};
-    claim.receive(controller, game);
-    assert(!claim.target); // Locally consumed claims are ignored.
     game.width = 60;
     game.height = 40;
     controller.head.position = {23, 3};
@@ -899,11 +998,18 @@ int main()
 {
     auto [ct, game] = unswbc::init();
     bot::Exploration exploration;
+    bot::MapMemory map_memory;
     int last_portal = -1000;
     int age = 0;
     bool scorer_child = false;
     while (unswbc::update(ct, game)) {
         auto const map = bot::map_kind(ct, game);
+        map_memory.receive(ct, game);
+        auto const portal_report = map_memory.observe(ct, game);
+        auto const send_map_update = [&] {
+            if (portal_report)
+                ct.send_sonar(bot::portal_message(*portal_report, game.get_round_num(), ct.get_team()));
+        };
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
             && ct.get_length() > 2) scorer_child = true;
@@ -957,6 +1063,7 @@ int main()
                 ct.set_indicator_string("portal scout");
 #endif
                 ++age;
+                send_map_update();
                 unswbc::end_turn();
                 continue;
             }
@@ -975,6 +1082,7 @@ int main()
 #endif
         }
         ++age;
+        send_map_update();
         unswbc::end_turn();
     }
     return 0;
