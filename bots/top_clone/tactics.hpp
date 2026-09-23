@@ -8,7 +8,8 @@ struct HarvestKernel {
     std::array<int, 64 * 64> visited_at{};
 
     unswbc::Direction choose(unswbc::Controller const& ct, int round,
-                             unswbc::Direction fallback) {
+                             unswbc::Direction fallback,
+                             std::optional<unswbc::Position> mirror_target = std::nullopt) {
         auto const [width, height] = unswbc::game->get_map_size();
         for (auto const& tile : ct.get_tiles()) seen_at[tile.position.y * 64 + tile.position.x] = round + 1;
         auto const origin = ct.get_position();
@@ -25,7 +26,8 @@ struct HarvestKernel {
             cost[origin] = 0;
             while (!open.empty()) {
                 auto n = open.top(); open.pop();
-                if (n.p == goal && n.cost) return Path{n.cost, n.first};
+                if (n.cost && (n.p == goal || (!ct.get_tile(goal) && vision_edge(origin, n.p)
+                    && grid_distance(n.p, goal) < grid_distance(origin, goal)))) return Path{n.cost, n.first};
                 auto const* tile = ct.get_tile(n.p);
                 if (!tile) continue;
                 for (auto d : directions(ct.get_dir())) {
@@ -57,6 +59,8 @@ struct HarvestKernel {
             if (time < best_time) { best_time = time; best = path->first; }
         }
         if (best_time <= 6) return best;
+        if (mirror_target)
+            if (auto path = route(*mirror_target)) return path->first;
         int best_gain = std::numeric_limits<int>::min();
         for (auto const& tile : ct.get_tiles()) {
             if (tile.get_dragon() || !vision_edge(origin, tile.position)) continue;

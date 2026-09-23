@@ -1,0 +1,3105 @@
+{
+  "bc-v42-v41": [
+    {
+      "fixture": "11-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 3,
+          "longest": 3,
+          "total": 7
+        },
+        "B": {
+          "count": 37,
+          "longest": 13,
+          "total": 201
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 52,
+          "wall": 24,
+          "body": 6
+        },
+        "B": {
+          "wall": 163,
+          "body": 135,
+          "head": 60,
+          "self": 1
+        }
+      },
+      "splits": {
+        "A": 83,
+        "B": 394
+      },
+      "sprint_cost": {
+        "B": 98
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "11-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 30,
+          "longest": 8,
+          "total": 105
+        },
+        "B": {
+          "count": 18,
+          "longest": 6,
+          "total": 63
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 87,
+          "head": 92,
+          "wall": 132,
+          "self": 2
+        },
+        "B": {
+          "wall": 97,
+          "head": 80,
+          "body": 19
+        }
+      },
+      "splits": {
+        "A": 341,
+        "B": 212
+      },
+      "sprint_cost": {
+        "A": 28,
+        "B": 17
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 22,
+          "longest": 14,
+          "total": 104
+        },
+        "B": {
+          "count": 26,
+          "longest": 7,
+          "total": 93
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 83,
+          "body": 74,
+          "head": 2
+        },
+        "B": {
+          "wall": 34,
+          "body": 85,
+          "head": 4
+        }
+      },
+      "splits": {
+        "A": 179,
+        "B": 147
+      },
+      "sprint_cost": {
+        "A": 33,
+        "B": 25
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 22,
+          "longest": 16,
+          "total": 127
+        },
+        "B": {
+          "count": 10,
+          "longest": 18,
+          "total": 92
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 41,
+          "body": 61,
+          "head": 2
+        },
+        "B": {
+          "wall": 46,
+          "body": 62,
+          "head": 2
+        }
+      },
+      "splits": {
+        "A": 124,
+        "B": 118
+      },
+      "sprint_cost": {
+        "A": 23,
+        "B": 25
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 12,
+          "longest": 14,
+          "total": 70
+        },
+        "B": {
+          "count": 14,
+          "longest": 3,
+          "total": 34
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 89,
+          "body": 13
+        },
+        "B": {
+          "wall": 8,
+          "body": 3
+        }
+      },
+      "splits": {
+        "A": 112,
+        "B": 23
+      },
+      "sprint_cost": {
+        "A": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 5,
+          "total": 38
+        },
+        "B": {
+          "count": 14,
+          "longest": 13,
+          "total": 86
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 6,
+          "wall": 2
+        },
+        "B": {
+          "wall": 57,
+          "head": 4,
+          "body": 10
+        }
+      },
+      "splits": {
+        "A": 17,
+        "B": 83
+      },
+      "sprint_cost": {
+        "B": 4
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 24,
+          "longest": 8,
+          "total": 82
+        },
+        "B": {
+          "count": 37,
+          "longest": 8,
+          "total": 114
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 64,
+          "body": 14,
+          "wall": 19
+        },
+        "B": {
+          "head": 84,
+          "body": 38,
+          "self": 20,
+          "wall": 42
+        }
+      },
+      "splits": {
+        "A": 117,
+        "B": 217
+      },
+      "sprint_cost": {
+        "A": 17,
+        "B": 5
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 28,
+          "longest": 6,
+          "total": 98
+        },
+        "B": {
+          "count": 29,
+          "longest": 11,
+          "total": 99
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 70,
+          "self": 7,
+          "body": 38,
+          "wall": 30
+        },
+        "B": {
+          "head": 78,
+          "body": 35,
+          "wall": 39
+        }
+      },
+      "splits": {
+        "A": 169,
+        "B": 177
+      },
+      "sprint_cost": {
+        "B": 16,
+        "A": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 16,
+          "longest": 10,
+          "total": 63
+        },
+        "B": {
+          "count": 8,
+          "longest": 10,
+          "total": 33
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 119,
+          "body": 12,
+          "head": 10
+        },
+        "B": {
+          "self": 4,
+          "wall": 99,
+          "body": 10,
+          "head": 10
+        }
+      },
+      "splits": {
+        "A": 155,
+        "B": 129
+      },
+      "sprint_cost": {
+        "B": 13,
+        "A": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 12,
+          "total": 57
+        },
+        "B": {
+          "count": 12,
+          "longest": 12,
+          "total": 46
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 104,
+          "body": 19,
+          "head": 13,
+          "self": 2
+        },
+        "B": {
+          "wall": 96,
+          "body": 9,
+          "head": 11
+        }
+      },
+      "splits": {
+        "A": 153,
+        "B": 126
+      },
+      "sprint_cost": {
+        "B": 12,
+        "A": 7
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 19,
+          "longest": 25,
+          "total": 176
+        },
+        "B": {
+          "count": 16,
+          "longest": 32,
+          "total": 156
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 129,
+          "wall": 140,
+          "head": 48
+        },
+        "B": {
+          "wall": 116,
+          "self": 12,
+          "head": 40,
+          "body": 58
+        }
+      },
+      "splits": {
+        "A": 333,
+        "B": 239
+      },
+      "sprint_cost": {
+        "A": 56,
+        "B": 46
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 24,
+          "longest": 53,
+          "total": 274
+        },
+        "B": {
+          "count": 22,
+          "longest": 21,
+          "total": 174
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 134,
+          "wall": 125,
+          "head": 20,
+          "self": 5
+        },
+        "B": {
+          "wall": 85,
+          "head": 26,
+          "body": 50
+        }
+      },
+      "splits": {
+        "A": 305,
+        "B": 180
+      },
+      "sprint_cost": {
+        "A": 42,
+        "B": 49
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v42-scout-v41": [
+    {
+      "fixture": "11-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 27,
+          "longest": 6,
+          "total": 97
+        },
+        "B": {
+          "count": 27,
+          "longest": 7,
+          "total": 93
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 92,
+          "body": 35,
+          "wall": 101,
+          "self": 2
+        },
+        "B": {
+          "wall": 118,
+          "head": 104,
+          "body": 64,
+          "self": 1
+        }
+      },
+      "splits": {
+        "A": 255,
+        "B": 312
+      },
+      "sprint_cost": {
+        "A": 15,
+        "B": 13
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "11-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 25,
+          "longest": 9,
+          "total": 115
+        },
+        "B": {
+          "count": 21,
+          "longest": 10,
+          "total": 77
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 108,
+          "head": 84,
+          "self": 5,
+          "wall": 111
+        },
+        "B": {
+          "wall": 89,
+          "head": 76,
+          "body": 23
+        }
+      },
+      "splits": {
+        "A": 331,
+        "B": 207
+      },
+      "sprint_cost": {
+        "A": 29,
+        "B": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 20,
+          "longest": 16,
+          "total": 110
+        },
+        "B": {
+          "count": 19,
+          "longest": 18,
+          "total": 123
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 23,
+          "body": 87
+        },
+        "B": {
+          "wall": 29,
+          "body": 65
+        }
+      },
+      "splits": {
+        "A": 128,
+        "B": 111
+      },
+      "sprint_cost": {
+        "A": 18,
+        "B": 19
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 23,
+          "longest": 13,
+          "total": 102
+        },
+        "B": {
+          "count": 20,
+          "longest": 9,
+          "total": 87
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 53,
+          "body": 84,
+          "head": 6
+        },
+        "B": {
+          "wall": 34,
+          "body": 86
+        }
+      },
+      "splits": {
+        "A": 164,
+        "B": 138
+      },
+      "sprint_cost": {
+        "A": 26,
+        "B": 34
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 8,
+          "longest": 7,
+          "total": 29
+        },
+        "B": {
+          "count": 10,
+          "longest": 6,
+          "total": 33
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 2,
+          "wall": 16,
+          "head": 2
+        },
+        "B": {
+          "wall": 8,
+          "body": 6
+        }
+      },
+      "splits": {
+        "A": 26,
+        "B": 22
+      },
+      "sprint_cost": {
+        "A": 2
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 6,
+          "total": 38
+        },
+        "B": {
+          "count": 9,
+          "longest": 6,
+          "total": 34
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 6,
+          "wall": 3
+        },
+        "B": {
+          "wall": 7,
+          "body": 3
+        }
+      },
+      "splits": {
+        "A": 18,
+        "B": 17
+      },
+      "sprint_cost": {
+        "B": 3
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 28,
+          "longest": 10,
+          "total": 100
+        },
+        "B": {
+          "count": 22,
+          "longest": 17,
+          "total": 108
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 73,
+          "wall": 35,
+          "self": 13,
+          "body": 27
+        },
+        "B": {
+          "head": 83,
+          "body": 23,
+          "self": 18,
+          "wall": 27
+        }
+      },
+      "splits": {
+        "A": 172,
+        "B": 169
+      },
+      "sprint_cost": {
+        "B": 6,
+        "A": 14
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 26,
+          "longest": 8,
+          "total": 108
+        },
+        "B": {
+          "count": 18,
+          "longest": 14,
+          "total": 77
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 71,
+          "self": 12,
+          "wall": 31,
+          "body": 21
+        },
+        "B": {
+          "head": 87,
+          "body": 19,
+          "self": 18,
+          "wall": 18
+        }
+      },
+      "splits": {
+        "A": 157,
+        "B": 156
+      },
+      "sprint_cost": {
+        "A": 18,
+        "B": 24
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 14,
+          "total": 54
+        },
+        "B": {
+          "count": 15,
+          "longest": 5,
+          "total": 46
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 74,
+          "self": 1,
+          "body": 7,
+          "head": 18
+        },
+        "B": {
+          "self": 1,
+          "wall": 128,
+          "body": 31,
+          "head": 20
+        }
+      },
+      "splits": {
+        "A": 109,
+        "B": 193
+      },
+      "sprint_cost": {
+        "B": 8,
+        "A": 8
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 8,
+          "longest": 7,
+          "total": 29
+        },
+        "B": {
+          "count": 11,
+          "longest": 15,
+          "total": 65
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 61,
+          "self": 6,
+          "body": 9,
+          "head": 21
+        },
+        "B": {
+          "self": 2,
+          "wall": 105,
+          "body": 17,
+          "head": 23
+        }
+      },
+      "splits": {
+        "A": 103,
+        "B": 156
+      },
+      "sprint_cost": {
+        "B": 9,
+        "A": 4
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 20,
+          "longest": 20,
+          "total": 175
+        },
+        "B": {
+          "count": 24,
+          "longest": 66,
+          "total": 266
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 90,
+          "wall": 148,
+          "head": 29,
+          "self": 7
+        },
+        "B": {
+          "wall": 122,
+          "self": 9,
+          "head": 33,
+          "body": 58
+        }
+      },
+      "splits": {
+        "A": 291,
+        "B": 243
+      },
+      "sprint_cost": {
+        "A": 58,
+        "B": 57
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 20,
+          "longest": 20,
+          "total": 175
+        },
+        "B": {
+          "count": 24,
+          "longest": 66,
+          "total": 266
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 90,
+          "wall": 148,
+          "head": 29,
+          "self": 7
+        },
+        "B": {
+          "wall": 122,
+          "self": 9,
+          "head": 33,
+          "body": 58
+        }
+      },
+      "splits": {
+        "A": 291,
+        "B": 243
+      },
+      "sprint_cost": {
+        "A": 58,
+        "B": 57
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v43-v41": [
+    {
+      "fixture": "11-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 29,
+          "longest": 8,
+          "total": 120
+        },
+        "B": {
+          "count": 15,
+          "longest": 8,
+          "total": 56
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 102,
+          "head": 100,
+          "self": 2,
+          "wall": 106
+        },
+        "B": {
+          "wall": 88,
+          "head": 82,
+          "body": 26
+        }
+      },
+      "splits": {
+        "A": 337,
+        "B": 209
+      },
+      "sprint_cost": {
+        "A": 19,
+        "B": 12
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "11-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 33,
+          "longest": 6,
+          "total": 129
+        },
+        "B": {
+          "count": 14,
+          "longest": 7,
+          "total": 58
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 103,
+          "head": 101,
+          "self": 2,
+          "wall": 106
+        },
+        "B": {
+          "wall": 83,
+          "head": 83,
+          "body": 25
+        }
+      },
+      "splits": {
+        "A": 343,
+        "B": 203
+      },
+      "sprint_cost": {
+        "A": 15,
+        "B": 17
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 16,
+          "longest": 24,
+          "total": 109
+        },
+        "B": {
+          "count": 26,
+          "longest": 9,
+          "total": 95
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 39,
+          "body": 82,
+          "head": 2
+        },
+        "B": {
+          "wall": 25,
+          "body": 91
+        }
+      },
+      "splits": {
+        "A": 137,
+        "B": 140
+      },
+      "sprint_cost": {
+        "A": 30,
+        "B": 32
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 34,
+          "longest": 13,
+          "total": 130
+        },
+        "B": {
+          "count": 24,
+          "longest": 9,
+          "total": 100
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 37,
+          "body": 92
+        },
+        "B": {
+          "wall": 24,
+          "body": 83,
+          "head": 2
+        }
+      },
+      "splits": {
+        "A": 161,
+        "B": 131
+      },
+      "sprint_cost": {
+        "A": 31,
+        "B": 25
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 8,
+          "longest": 7,
+          "total": 29
+        },
+        "B": {
+          "count": 10,
+          "longest": 6,
+          "total": 33
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 2,
+          "wall": 15,
+          "head": 2
+        },
+        "B": {
+          "wall": 8,
+          "body": 6
+        }
+      },
+      "splits": {
+        "A": 25,
+        "B": 22
+      },
+      "sprint_cost": {
+        "A": 2
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 8,
+          "longest": 7,
+          "total": 29
+        },
+        "B": {
+          "count": 10,
+          "longest": 6,
+          "total": 33
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 2,
+          "wall": 15,
+          "head": 2
+        },
+        "B": {
+          "wall": 8,
+          "body": 6
+        }
+      },
+      "splits": {
+        "A": 25,
+        "B": 22
+      },
+      "sprint_cost": {
+        "A": 2
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 64,
+          "longest": 47,
+          "total": 721
+        },
+        "B": {
+          "count": 34,
+          "longest": 63,
+          "total": 1039
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 137,
+          "self": 8,
+          "head": 1
+        },
+        "B": {
+          "body": 111,
+          "head": 1
+        }
+      },
+      "splits": {
+        "A": 207,
+        "B": 143
+      },
+      "sprint_cost": {
+        "A": 480,
+        "B": 38
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 34,
+          "longest": 63,
+          "total": 1017
+        },
+        "B": {
+          "count": 64,
+          "longest": 58,
+          "total": 871
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 139,
+          "head": 5
+        },
+        "B": {
+          "body": 129,
+          "head": 5
+        }
+      },
+      "splits": {
+        "A": 175,
+        "B": 195
+      },
+      "sprint_cost": {
+        "B": 416,
+        "A": 56
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 26,
+          "longest": 8,
+          "total": 103
+        },
+        "B": {
+          "count": 17,
+          "longest": 14,
+          "total": 79
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 70,
+          "self": 13,
+          "wall": 32,
+          "body": 22
+        },
+        "B": {
+          "head": 86,
+          "body": 19,
+          "self": 18,
+          "wall": 18
+        }
+      },
+      "splits": {
+        "A": 159,
+        "B": 154
+      },
+      "sprint_cost": {
+        "A": 17,
+        "B": 24
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 26,
+          "longest": 8,
+          "total": 108
+        },
+        "B": {
+          "count": 18,
+          "longest": 14,
+          "total": 77
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 71,
+          "self": 12,
+          "wall": 31,
+          "body": 21
+        },
+        "B": {
+          "head": 87,
+          "body": 19,
+          "self": 18,
+          "wall": 18
+        }
+      },
+      "splits": {
+        "A": 157,
+        "B": 156
+      },
+      "sprint_cost": {
+        "A": 18,
+        "B": 24
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 17,
+          "longest": 3,
+          "total": 40
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 7,
+          "wall": 7
+        },
+        "B": {
+          "body": 1,
+          "head": 7,
+          "wall": 1
+        }
+      },
+      "splits": {
+        "B": 7,
+        "A": 29
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 12,
+          "total": 52
+        },
+        "B": {
+          "count": 15,
+          "longest": 5,
+          "total": 45
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 73,
+          "self": 1,
+          "body": 7,
+          "head": 18
+        },
+        "B": {
+          "self": 1,
+          "wall": 128,
+          "body": 31,
+          "head": 20
+        }
+      },
+      "splits": {
+        "A": 108,
+        "B": 193
+      },
+      "sprint_cost": {
+        "B": 8,
+        "A": 11
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 14,
+          "total": 54
+        },
+        "B": {
+          "count": 15,
+          "longest": 5,
+          "total": 46
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 74,
+          "self": 1,
+          "body": 7,
+          "head": 18
+        },
+        "B": {
+          "self": 1,
+          "wall": 128,
+          "body": 31,
+          "head": 20
+        }
+      },
+      "splits": {
+        "A": 109,
+        "B": 193
+      },
+      "sprint_cost": {
+        "B": 8,
+        "A": 8
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 20,
+          "longest": 38,
+          "total": 171
+        },
+        "B": {
+          "count": 21,
+          "longest": 47,
+          "total": 260
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 76,
+          "wall": 105,
+          "self": 8,
+          "head": 9
+        },
+        "B": {
+          "wall": 113,
+          "self": 10,
+          "body": 35,
+          "head": 9
+        }
+      },
+      "splits": {
+        "A": 215,
+        "B": 185
+      },
+      "sprint_cost": {
+        "A": 90,
+        "B": 30
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 22,
+          "longest": 27,
+          "total": 172
+        },
+        "B": {
+          "count": 29,
+          "longest": 106,
+          "total": 302
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 75,
+          "wall": 84,
+          "head": 28,
+          "self": 3
+        },
+        "B": {
+          "wall": 109,
+          "self": 6,
+          "head": 34,
+          "body": 80
+        }
+      },
+      "splits": {
+        "A": 209,
+        "B": 255
+      },
+      "sprint_cost": {
+        "A": 48,
+        "B": 88
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v43-control-hunter": [
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 43,
+          "longest": 63,
+          "total": 965
+        },
+        "B": {
+          "count": 41,
+          "longest": 63,
+          "total": 1073
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 30,
+          "body": 152
+        },
+        "B": {
+          "head": 30,
+          "body": 123
+        }
+      },
+      "splits": {
+        "A": 222,
+        "B": 191
+      },
+      "sprint_cost": {
+        "B": 91,
+        "A": 62
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 36,
+          "longest": 71,
+          "total": 969
+        },
+        "B": {
+          "count": 49,
+          "longest": 52,
+          "total": 985
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 29,
+          "body": 140
+        },
+        "B": {
+          "head": 29,
+          "body": 153
+        }
+      },
+      "splits": {
+        "A": 202,
+        "B": 228
+      },
+      "sprint_cost": {
+        "A": 91,
+        "B": 55
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v43-shield-hunter": [
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 63,
+          "longest": 52,
+          "total": 848
+        },
+        "B": {
+          "count": 28,
+          "longest": 66,
+          "total": 957
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 30,
+          "body": 155,
+          "self": 3
+        },
+        "B": {
+          "head": 30,
+          "body": 91
+        }
+      },
+      "splits": {
+        "A": 248,
+        "B": 146
+      },
+      "sprint_cost": {
+        "B": 73,
+        "A": 350
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 57,
+          "total": 999
+        },
+        "B": {
+          "count": 59,
+          "longest": 79,
+          "total": 897
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 24,
+          "body": 96
+        },
+        "B": {
+          "head": 24,
+          "body": 126
+        }
+      },
+      "splits": {
+        "A": 152,
+        "B": 206
+      },
+      "sprint_cost": {
+        "A": 79,
+        "B": 376
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v43-bank-hunter": [
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 38,
+          "longest": 65,
+          "total": 812
+        },
+        "B": {
+          "count": 35,
+          "longest": 66,
+          "total": 1105
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 29,
+          "body": 126
+        },
+        "B": {
+          "head": 29,
+          "body": 95
+        }
+      },
+      "splits": {
+        "A": 190,
+        "B": 156
+      },
+      "sprint_cost": {
+        "B": 56,
+        "A": 332
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 36,
+          "longest": 75,
+          "total": 1149
+        },
+        "B": {
+          "count": 36,
+          "longest": 57,
+          "total": 841
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 21,
+          "body": 124
+        },
+        "B": {
+          "head": 21,
+          "body": 109
+        }
+      },
+      "splits": {
+        "A": 178,
+        "B": 163
+      },
+      "sprint_cost": {
+        "A": 44,
+        "B": 306
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v43-judge": [
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 64,
+          "longest": 28,
+          "total": 531
+        },
+        "B": {
+          "count": 62,
+          "longest": 51,
+          "total": 963
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 106,
+          "head": 16,
+          "self": 4
+        },
+        "B": {
+          "body": 149,
+          "head": 16,
+          "self": 7
+        }
+      },
+      "splits": {
+        "A": 187,
+        "B": 231
+      },
+      "sprint_cost": {
+        "A": 559
+      },
+      "runtime": [
+        "team A points per turn: p50 4.1M  p99 7.8M  mean 4.3M  max 8.6M  (18453 turns)",
+        "team B points per turn: p50 4.1M  p99 4.2M  mean 4.1M  max 5.0M  (18561 turns)"
+      ]
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 62,
+          "longest": 62,
+          "total": 1144
+        },
+        "B": {
+          "count": 62,
+          "longest": 43,
+          "total": 610
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 16,
+          "body": 145
+        },
+        "B": {
+          "body": 115,
+          "head": 12,
+          "self": 2
+        }
+      },
+      "splits": {
+        "A": 220,
+        "B": 188
+      },
+      "sprint_cost": {
+        "B": 508
+      },
+      "runtime": [
+        "team A points per turn: p50 4.1M  p99 4.4M  mean 4.1M  max 5.2M  (17570 turns)",
+        "team B points per turn: p50 4.1M  p99 7.8M  mean 4.3M  max 8.6M  (18694 turns)"
+      ]
+    }
+  ],
+  "bc-v44-v41": [
+    {
+      "fixture": "11-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 31,
+          "longest": 10,
+          "total": 138
+        },
+        "B": {
+          "count": 16,
+          "longest": 8,
+          "total": 55
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 86,
+          "wall": 135,
+          "head": 81,
+          "self": 4
+        },
+        "B": {
+          "wall": 93,
+          "head": 71,
+          "body": 27
+        }
+      },
+      "splits": {
+        "A": 335,
+        "B": 205
+      },
+      "sprint_cost": {
+        "A": 35,
+        "B": 4
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "11-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 44,
+          "longest": 9,
+          "total": 163
+        },
+        "B": {
+          "count": 16,
+          "longest": 6,
+          "total": 55
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 66,
+          "head": 70,
+          "wall": 134,
+          "self": 1
+        },
+        "B": {
+          "wall": 74,
+          "body": 39,
+          "head": 74,
+          "self": 1
+        }
+      },
+      "splits": {
+        "A": 313,
+        "B": 202
+      },
+      "sprint_cost": {
+        "A": 61,
+        "B": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 38,
+          "longest": 10,
+          "total": 171
+        },
+        "B": {
+          "count": 4,
+          "longest": 5,
+          "total": 17
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 247,
+          "wall": 287,
+          "head": 43
+        },
+        "B": {
+          "wall": 32,
+          "body": 16,
+          "head": 37
+        }
+      },
+      "splits": {
+        "A": 612,
+        "B": 86
+      },
+      "sprint_cost": {
+        "A": 74,
+        "B": 2
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "13-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 35,
+          "longest": 14,
+          "total": 159
+        },
+        "B": {
+          "count": 2,
+          "longest": 3,
+          "total": 5
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 279,
+          "wall": 316,
+          "head": 28
+        },
+        "B": {
+          "wall": 17,
+          "head": 22,
+          "body": 8
+        }
+      },
+      "splits": {
+        "A": 655,
+        "B": 46
+      },
+      "sprint_cost": {
+        "A": 74
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 19,
+          "longest": 16,
+          "total": 115
+        },
+        "B": {
+          "count": 14,
+          "longest": 14,
+          "total": 92
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 43,
+          "body": 72,
+          "head": 2
+        },
+        "B": {
+          "wall": 32,
+          "body": 68
+        }
+      },
+      "splits": {
+        "A": 134,
+        "B": 112
+      },
+      "sprint_cost": {
+        "B": 29,
+        "A": 21
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "14-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 16,
+          "longest": 12,
+          "total": 97
+        },
+        "B": {
+          "count": 22,
+          "longest": 11,
+          "total": 93
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 29,
+          "body": 80,
+          "head": 8
+        },
+        "B": {
+          "wall": 38,
+          "body": 76,
+          "head": 4
+        }
+      },
+      "splits": {
+        "A": 131,
+        "B": 138
+      },
+      "sprint_cost": {
+        "A": 33,
+        "B": 16
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 11,
+          "longest": 5,
+          "total": 35
+        },
+        "B": {
+          "count": 12,
+          "longest": 6,
+          "total": 38
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 6,
+          "body": 5
+        },
+        "B": {
+          "wall": 3,
+          "body": 5
+        }
+      },
+      "splits": {
+        "A": 20,
+        "B": 18
+      },
+      "sprint_cost": {
+        "A": 1
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "15-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 10,
+          "longest": 5,
+          "total": 33
+        },
+        "B": {
+          "count": 8,
+          "longest": 5,
+          "total": 29
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 4,
+          "wall": 4
+        },
+        "B": {
+          "body": 6,
+          "wall": 8
+        }
+      },
+      "splits": {
+        "A": 16,
+        "B": 20
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "3-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 49,
+          "longest": 73,
+          "total": 1112
+        },
+        "B": {
+          "count": 36,
+          "longest": 62,
+          "total": 944
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 165,
+          "head": 6
+        },
+        "B": {
+          "body": 156,
+          "head": 6
+        }
+      },
+      "splits": {
+        "A": 217,
+        "B": 195
+      },
+      "sprint_cost": {
+        "A": 51,
+        "B": 92
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 30,
+          "longest": 10,
+          "total": 127
+        },
+        "B": {
+          "count": 25,
+          "longest": 8,
+          "total": 80
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 74,
+          "self": 14,
+          "wall": 37,
+          "body": 20
+        },
+        "B": {
+          "body": 25,
+          "head": 62,
+          "self": 11,
+          "wall": 24
+        }
+      },
+      "splits": {
+        "A": 171,
+        "B": 143
+      },
+      "sprint_cost": {
+        "B": 30,
+        "A": 9
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "4-1-B",
+      "candidate_side": "B",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 23,
+          "longest": 9,
+          "total": 81
+        },
+        "B": {
+          "count": 31,
+          "longest": 12,
+          "total": 124
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 19,
+          "head": 61,
+          "self": 11,
+          "body": 14
+        },
+        "B": {
+          "body": 31,
+          "wall": 30,
+          "head": 77,
+          "self": 16
+        }
+      },
+      "splits": {
+        "A": 124,
+        "B": 181
+      },
+      "sprint_cost": {
+        "A": 5,
+        "B": 12
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 24,
+          "longest": 3,
+          "total": 60
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 18,
+          "wall": 27,
+          "body": 3
+        },
+        "B": {
+          "head": 18,
+          "wall": 5,
+          "body": 2
+        }
+      },
+      "splits": {
+        "B": 23,
+        "A": 70
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "5-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 20,
+          "longest": 4,
+          "total": 48
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 29,
+          "wall": 12,
+          "body": 4
+        },
+        "B": {
+          "body": 4,
+          "wall": 3,
+          "head": 27
+        }
+      },
+      "splits": {
+        "B": 32,
+        "A": 63
+      },
+      "sprint_cost": {},
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 7,
+          "longest": 13,
+          "total": 40
+        },
+        "B": {
+          "count": 18,
+          "longest": 9,
+          "total": 65
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 49,
+          "head": 12,
+          "body": 7,
+          "self": 2
+        },
+        "B": {
+          "self": 4,
+          "wall": 120,
+          "body": 28,
+          "head": 14
+        }
+      },
+      "splits": {
+        "A": 75,
+        "B": 182
+      },
+      "sprint_cost": {
+        "B": 10
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "7-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 28,
+          "longest": 9,
+          "total": 86
+        },
+        "B": {
+          "count": 0,
+          "longest": 0,
+          "total": 0
+        }
+      },
+      "deaths": {
+        "A": {
+          "wall": 71,
+          "head": 7,
+          "body": 7,
+          "self": 3
+        },
+        "B": {
+          "wall": 8,
+          "head": 5,
+          "self": 1,
+          "body": 1
+        }
+      },
+      "splits": {
+        "A": 114,
+        "B": 13
+      },
+      "sprint_cost": {
+        "A": 2
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-A",
+      "candidate_side": "A",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 12,
+          "longest": 47,
+          "total": 156
+        },
+        "B": {
+          "count": 18,
+          "longest": 65,
+          "total": 286
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 61,
+          "head": 28,
+          "wall": 86,
+          "self": 5
+        },
+        "B": {
+          "wall": 114,
+          "body": 77,
+          "head": 22,
+          "self": 7
+        }
+      },
+      "splits": {
+        "A": 189,
+        "B": 235
+      },
+      "sprint_cost": {
+        "B": 48,
+        "A": 53
+      },
+      "runtime": []
+    },
+    {
+      "fixture": "9-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 25,
+          "longest": 129,
+          "total": 333
+        },
+        "B": {
+          "count": 19,
+          "longest": 52,
+          "total": 171
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 48,
+          "self": 4,
+          "wall": 110,
+          "head": 11
+        },
+        "B": {
+          "self": 5,
+          "body": 61,
+          "wall": 100,
+          "head": 11
+        }
+      },
+      "splits": {
+        "A": 195,
+        "B": 193
+      },
+      "sprint_cost": {
+        "B": 63,
+        "A": 39
+      },
+      "runtime": []
+    }
+  ],
+  "bc-v44-judge": [
+    {
+      "fixture": "9-1-A",
+      "candidate_side": "A",
+      "result": "win",
+      "final": {
+        "A": {
+          "count": 23,
+          "longest": 63,
+          "total": 303
+        },
+        "B": {
+          "count": 19,
+          "longest": 29,
+          "total": 128
+        }
+      },
+      "deaths": {
+        "A": {
+          "head": 28,
+          "wall": 98,
+          "self": 7,
+          "body": 48
+        },
+        "B": {
+          "body": 131,
+          "head": 38,
+          "wall": 16,
+          "self": 20
+        }
+      },
+      "splits": {
+        "A": 201,
+        "B": 221
+      },
+      "sprint_cost": {
+        "A": 45
+      },
+      "runtime": [
+        "team A points per turn: p50 5.0M  p99 34.1M  mean 11.1M  max 35.9M  (8702 turns)",
+        "team B points per turn: p50 4.0M  p99 31.0M  mean 9.5M  max 31.6M  (7995 turns)"
+      ]
+    },
+    {
+      "fixture": "9-1-B",
+      "candidate_side": "B",
+      "result": "loss",
+      "final": {
+        "A": {
+          "count": 19,
+          "longest": 74,
+          "total": 284
+        },
+        "B": {
+          "count": 20,
+          "longest": 43,
+          "total": 272
+        }
+      },
+      "deaths": {
+        "A": {
+          "body": 160,
+          "head": 85,
+          "wall": 17,
+          "self": 16
+        },
+        "B": {
+          "wall": 114,
+          "body": 73,
+          "self": 4,
+          "head": 45
+        }
+      },
+      "splits": {
+        "A": 294,
+        "B": 253
+      },
+      "sprint_cost": {
+        "B": 98
+      },
+      "runtime": [
+        "team A points per turn: p50 4.0M  p99 31.0M  mean 10.1M  max 31.5M  (9704 turns)",
+        "team B points per turn: p50 4.4M  p99 32.7M  mean 9.5M  max 35.6M  (10200 turns)"
+      ]
+    }
+  ]
+}

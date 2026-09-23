@@ -711,6 +711,7 @@ unswbc::Direction choose_move(unswbc::Controller const& ct,
 
 #include "tactics.hpp"
 #include "temporal.hpp"
+#include "symmetry.hpp"
 
 #ifdef STRATEGY_SELF_TEST
 int main()
@@ -837,9 +838,11 @@ int main()
     bot::Exploration exploration;
     int last_portal = -1000;
     static bot::HarvestKernel harvest;
+    static bot::Symmetry symmetry;
     int age = 0;
     bool scorer_child = false;
     while (unswbc::update(ct, game)) {
+        symmetry.update(ct);
         auto const map = bot::map_kind(ct, game);
         if (age == 0 && map != bot::MapKind::TROPHY
             && (game.get_round_num() >= 100 || ct.get_unit_count() >= 32)
@@ -916,7 +919,7 @@ int main()
             if (map == bot::MapKind::SCHOOLTIME && target && !chosen_pearl)
                 if (auto route = bot::school_route(ct, *target)) planned = *route;
             if (!scorer && ct.get_length() <= 4)
-                planned = harvest.choose(ct, game.get_round_num(), planned);
+                planned = harvest.choose(ct, game.get_round_num(), planned, symmetry.target(ct));
             if (!scorer && ct.get_length() <= 4)
                 if (auto const timed = bot::temporal_harvest(ct)) planned = *timed;
             auto const move = bot::safety_filter(ct, planned);

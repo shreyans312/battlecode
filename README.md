@@ -2,6 +2,11 @@
 
 Tournament bot for team `!ghaplebaaz`.
 
+This checkout is the **unpromoted v44 symmetry experiment**, not the active bot.
+It scored 8–10 against v41. Do not upload it as champion. Stable source remains
+`stable/v41-team-survival` (`3609df0` bot), active submission3116.
+[Experiment results and exact active splitting rules](docs/v44-experiments.md).
+
 ## Current release — 2026-09-23
 
 `bots/top_clone` at `3609df0` is v41, active server submission 3116 (website version 32). It passed current-map promotion: 50–4 local portfolio, 4–1 paired online versus v36's 2–3. Fresh maps score only 3–5; do not assume universal strength. [Release evidence and rollback](docs/v41-release.md).

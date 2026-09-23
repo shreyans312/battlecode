@@ -2,8 +2,9 @@
 #define main baseline_checks
 #include "../bots/top_clone/main.cpp"
 #undef main
+#include <fstream>
 
-int main() {
+int main(int argc, char** argv) {
     baseline_checks();
     unswbc::Game game(32, 32, 64);
     unswbc::game = &game;
@@ -51,4 +52,61 @@ int main() {
         unswbc::Tile({10,3},unswbc::DragonPart({10,3},10,unswbc::Team::A,unswbc::Direction::NORTH,true))});
     auto sacrifice = bot::safety_filter(ct,unswbc::Direction::SOUTH);
     assert(sacrifice == unswbc::Direction::NORTH || sacrifice == unswbc::Direction::EAST);
+
+    game.width = game.height = 10;
+    bot::Symmetry symmetry;
+    ct.head.position = {1,2};
+    ct.vision = unswbc::Vision({unswbc::Tile({1,2}), unswbc::Tile({8,2}),
+        unswbc::Tile({1,7}), unswbc::Tile({8,7})});
+    for (auto p : {unswbc::Position{1,2}, unswbc::Position{8,2}})
+        ct.vision.get_tile(p)->get_edge(unswbc::Direction::NORTH).edge_type = unswbc::EdgeType::KELP;
+    symmetry.update(ct);
+    assert(symmetry.possible == (1 << 1)); // Edge evidence rules out y and xy.
+    ct.vision.get_tile({8,2})->pearl = true;
+    symmetry.update(ct);
+    assert(symmetry.possible == (1 << 1)); // Occupancy/pearls are not symmetric.
+    assert(!symmetry.target(ct)); // Zero countdown cannot promise a future pearl.
+    for (int axis = 1; axis <= 3; ++axis) {
+        auto p = unswbc::Position{0,9};
+        assert(bot::Symmetry::mirror(bot::Symmetry::mirror(p, axis), axis) == p);
+        assert(bot::Symmetry::reflected(bot::Symmetry::reflected(0x136, axis), axis) == 0x136);
+    }
+    ct.vision = unswbc::Vision({unswbc::Tile({1,2}, std::nullopt, 5)});
+    assert(symmetry.target(ct) == unswbc::Position(8,2));
+    ct.vision.get_tile({1,2})->pearl_time = -1;
+    assert(!symmetry.target(ct));
+
+    // Optional official-map audit: all static evidence must retain its real axis.
+    for (int arg = 1; arg < argc; ++arg) {
+        std::ifstream input(argv[arg]);
+        assert(input);
+        std::vector<unswbc::Tile> board;
+        std::string line, label, axis;
+        while (std::getline(input, line)) {
+            std::istringstream fields(line);
+            fields >> label;
+            if (label == "MAP") {
+                fields >> game.width >> game.height;
+                for (int y = 0; y < game.height; ++y) for (int x = 0; x < game.width; ++x)
+                    board.emplace_back(unswbc::Position{x,y});
+            } else if (label == "SYMMETRY") fields >> axis;
+            else if (label == "EDGE") {
+                int id, type, portal; fields >> id >> type >> portal;
+                int row = id / (game.width + 1), x = id % (game.width + 1);
+                assert(x < game.width && row < 2 * game.height);
+                unswbc::Position p{x,row/2};
+                unswbc::Direction d = row % 2 ? unswbc::Direction::WEST : unswbc::Direction::NORTH;
+                auto q = p.add_dir(d);
+                unswbc::Edge edge(row % 2 == 0, static_cast<unswbc::EdgeType>(type), portal);
+                board[p.y * game.width + p.x].get_edge(d) = edge;
+                board[q.y * game.width + q.x].get_edge(d.get_opposite()) = edge;
+            }
+        }
+        ct.vision = unswbc::Vision(board);
+        bot::Symmetry audit;
+        audit.update(ct);
+        int expected = axis == "y" ? 1 : axis == "x" ? 2 : 3;
+        assert(audit.possible & (1 << expected));
+        std::cout << argv[arg] << " symmetry mask=" << audit.possible << '\n';
+    }
 }
